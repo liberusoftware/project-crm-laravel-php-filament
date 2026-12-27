@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "714f3728a8ea0af08b078dd1018a08cf",
+    "content-hash": "1abde71ec196a71b0f44311e6ca3cc75",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -25719,16 +25719,16 @@
         },
         {
             "name": "liberusoftware/payment-adyen",
-            "version": "v1.0.4",
+            "version": "2.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-adyen.git",
-                "reference": "8079e5d1864676f3f7650ed4ecd813b7cff66919"
+                "reference": "7e04bde00456673c9b10dedaad6d48d05f6f3635"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-adyen/zipball/8079e5d1864676f3f7650ed4ecd813b7cff66919",
-                "reference": "8079e5d1864676f3f7650ed4ecd813b7cff66919",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-adyen/zipball/7e04bde00456673c9b10dedaad6d48d05f6f3635",
+                "reference": "7e04bde00456673c9b10dedaad6d48d05f6f3635",
                 "shasum": ""
             },
             "require": {
@@ -25737,15 +25737,14 @@
                 "liberusoftware/payment-contracts": "^1.0",
                 "php": "^8.5"
             },
+            "require-dev": {
+                "liberusoftware/package-testbench": "^1.7",
+                "pestphp/pest": "^5.3.3"
+            },
             "type": "liberu-module",
             "extra": {
                 "liberu": {
                     "name": "payment-adyen"
-                },
-                "laravel": {
-                    "providers": [
-                        "Liberu\\Payment\\Adyen\\AdyenPaymentServiceProvider"
-                    ]
                 }
             },
             "autoload": {
@@ -25753,28 +25752,38 @@
                     "Liberu\\Payment\\Adyen\\": "src/"
                 }
             },
+            "autoload-dev": {
+                "psr-4": {
+                    "Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "pest"
+                ]
+            },
             "license": [
                 "MIT"
             ],
-            "description": "Unified Adyen merchant payment adapter implementing liberusoftware/payment-contracts.",
+            "description": "Adyen adapter that is not available: it does not call the Adyen API and claims no payment capability.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-adyen/tree/v1.0.4",
+                "source": "https://github.com/liberusoftware/module-payment-adyen/tree/v2.0.0",
                 "issues": "https://github.com/liberusoftware/module-payment-adyen/issues"
             },
-            "time": "2026-12-15T16:28:01+00:00"
+            "time": "2026-12-27T05:35:57+00:00"
         },
         {
             "name": "liberusoftware/payment-contracts",
-            "version": "v1.1.3",
+            "version": "1.1.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-contracts.git",
-                "reference": "dcd50d2a1fc06082eb25264ed732de32f9123a15"
+                "reference": "0fc608dab96b19e9bd8eda2ffdf6f052b5fc3f99"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-contracts/zipball/dcd50d2a1fc06082eb25264ed732de32f9123a15",
-                "reference": "dcd50d2a1fc06082eb25264ed732de32f9123a15",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-contracts/zipball/0fc608dab96b19e9bd8eda2ffdf6f052b5fc3f99",
+                "reference": "0fc608dab96b19e9bd8eda2ffdf6f052b5fc3f99",
                 "shasum": ""
             },
             "require": {
@@ -25782,15 +25791,14 @@
                 "illuminate/support": "^13.0",
                 "php": "^8.5"
             },
+            "require-dev": {
+                "liberusoftware/package-testbench": "^1.7",
+                "pestphp/pest": "^5.3.3"
+            },
             "type": "liberu-module",
             "extra": {
                 "liberu": {
                     "name": "payment-contracts"
-                },
-                "laravel": {
-                    "providers": [
-                        "Liberu\\Payment\\Contracts\\PaymentContractsServiceProvider"
-                    ]
                 }
             },
             "autoload": {
@@ -25800,31 +25808,37 @@
             },
             "autoload-dev": {
                 "psr-4": {
-                    "Liberu\\Payment\\Contracts\\Tests\\": "tests/"
+                    "Liberu\\Payment\\Contracts\\Tests\\": "tests/",
+                    "Tests\\": "tests/"
                 }
+            },
+            "scripts": {
+                "test": [
+                    "pest"
+                ]
             },
             "license": [
                 "MIT"
             ],
-            "description": "Provider-neutral merchant payment gateway contracts, DTOs, and lifecycle state machine for Liberu.",
+            "description": "Provider-neutral merchant payment gateway contracts, DTOs, and lifecycle states for Liberu.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-contracts/tree/v1.1.3",
+                "source": "https://github.com/liberusoftware/module-payment-contracts/tree/v1.1.4",
                 "issues": "https://github.com/liberusoftware/module-payment-contracts/issues"
             },
-            "time": "2026-12-15T16:28:05+00:00"
+            "time": "2026-12-27T05:21:33+00:00"
         },
         {
             "name": "liberusoftware/payment-core",
-            "version": "v1.1.4",
+            "version": "2.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-core.git",
-                "reference": "99b434472f8d6c9c1989534d3c098ee0480d3df6"
+                "reference": "9bb2606d83bec8bec670e2e29b10e8d3e5b9e7d9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-core/zipball/99b434472f8d6c9c1989534d3c098ee0480d3df6",
-                "reference": "99b434472f8d6c9c1989534d3c098ee0480d3df6",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-core/zipball/9bb2606d83bec8bec670e2e29b10e8d3e5b9e7d9",
+                "reference": "9bb2606d83bec8bec670e2e29b10e8d3e5b9e7d9",
                 "shasum": ""
             },
             "require": {
@@ -25834,15 +25848,14 @@
                 "liberusoftware/payment-contracts": "^1.1",
                 "php": "^8.5"
             },
+            "require-dev": {
+                "liberusoftware/package-testbench": "^1.7",
+                "pestphp/pest": "^5.3.3"
+            },
             "type": "liberu-module",
             "extra": {
                 "liberu": {
                     "name": "payment-core"
-                },
-                "laravel": {
-                    "providers": [
-                        "Liberu\\Payment\\Core\\PaymentCoreServiceProvider"
-                    ]
                 }
             },
             "autoload": {
@@ -25850,28 +25863,38 @@
                     "Liberu\\Payment\\Core\\": "src/"
                 }
             },
+            "autoload-dev": {
+                "psr-4": {
+                    "Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "pest"
+                ]
+            },
             "license": [
                 "MIT"
             ],
-            "description": "Provider-neutral merchant payment orchestration, gateway registry, idempotency, webhook inbox, and reconciliation core.",
+            "description": "Provider-neutral gateway registry and capability-checked orchestration across registered payment adapters.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-core/tree/v1.1.4",
+                "source": "https://github.com/liberusoftware/module-payment-core/tree/v2.0.0",
                 "issues": "https://github.com/liberusoftware/module-payment-core/issues"
             },
-            "time": "2026-12-15T16:28:09+00:00"
+            "time": "2026-12-27T05:22:39+00:00"
         },
         {
             "name": "liberusoftware/payment-gocardless",
-            "version": "v1.0.4",
+            "version": "2.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-gocardless.git",
-                "reference": "c660b929697a52e4b1476b1fab2509365cb68a34"
+                "reference": "ba992ce12722fafdfdf55dc45b6ff71a47d33ada"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-gocardless/zipball/c660b929697a52e4b1476b1fab2509365cb68a34",
-                "reference": "c660b929697a52e4b1476b1fab2509365cb68a34",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-gocardless/zipball/ba992ce12722fafdfdf55dc45b6ff71a47d33ada",
+                "reference": "ba992ce12722fafdfdf55dc45b6ff71a47d33ada",
                 "shasum": ""
             },
             "require": {
@@ -25880,15 +25903,14 @@
                 "liberusoftware/payment-contracts": "^1.0",
                 "php": "^8.5"
             },
+            "require-dev": {
+                "liberusoftware/package-testbench": "^1.7",
+                "pestphp/pest": "^5.3.3"
+            },
             "type": "liberu-module",
             "extra": {
                 "liberu": {
                     "name": "payment-gocardless"
-                },
-                "laravel": {
-                    "providers": [
-                        "Liberu\\Payment\\GoCardless\\GoCardlessPaymentServiceProvider"
-                    ]
                 }
             },
             "autoload": {
@@ -25896,28 +25918,38 @@
                     "Liberu\\Payment\\GoCardless\\": "src/"
                 }
             },
+            "autoload-dev": {
+                "psr-4": {
+                    "Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "pest"
+                ]
+            },
             "license": [
                 "MIT"
             ],
-            "description": "Unified GoCardless merchant payment adapter implementing liberusoftware/payment-contracts.",
+            "description": "GoCardless adapter that is not available: it does not call the GoCardless API and claims no payment capability.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-gocardless/tree/v1.0.4",
+                "source": "https://github.com/liberusoftware/module-payment-gocardless/tree/v2.0.0",
                 "issues": "https://github.com/liberusoftware/module-payment-gocardless/issues"
             },
-            "time": "2026-12-15T16:28:12+00:00"
+            "time": "2026-12-27T05:40:59+00:00"
         },
         {
             "name": "liberusoftware/payment-mollie",
-            "version": "v1.0.4",
+            "version": "2.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-mollie.git",
-                "reference": "3974d13188828f9a888dac721f4a8d78372d3103"
+                "reference": "1e6161358e3e7e68a87092187598e2df41652761"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-mollie/zipball/3974d13188828f9a888dac721f4a8d78372d3103",
-                "reference": "3974d13188828f9a888dac721f4a8d78372d3103",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-mollie/zipball/1e6161358e3e7e68a87092187598e2df41652761",
+                "reference": "1e6161358e3e7e68a87092187598e2df41652761",
                 "shasum": ""
             },
             "require": {
@@ -25926,15 +25958,14 @@
                 "liberusoftware/payment-contracts": "^1.0",
                 "php": "^8.5"
             },
+            "require-dev": {
+                "liberusoftware/package-testbench": "^1.7",
+                "pestphp/pest": "^5.3.3"
+            },
             "type": "liberu-module",
             "extra": {
                 "liberu": {
                     "name": "payment-mollie"
-                },
-                "laravel": {
-                    "providers": [
-                        "Liberu\\Payment\\Mollie\\MolliePaymentServiceProvider"
-                    ]
                 }
             },
             "autoload": {
@@ -25942,28 +25973,38 @@
                     "Liberu\\Payment\\Mollie\\": "src/"
                 }
             },
+            "autoload-dev": {
+                "psr-4": {
+                    "Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "pest"
+                ]
+            },
             "license": [
                 "MIT"
             ],
-            "description": "Unified Mollie merchant payment adapter implementing liberusoftware/payment-contracts.",
+            "description": "Mollie adapter that is not available: it does not call the Mollie API and claims no payment capability.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-mollie/tree/v1.0.4",
+                "source": "https://github.com/liberusoftware/module-payment-mollie/tree/v2.0.0",
                 "issues": "https://github.com/liberusoftware/module-payment-mollie/issues"
             },
-            "time": "2026-12-15T16:28:15+00:00"
+            "time": "2026-12-27T05:37:41+00:00"
         },
         {
             "name": "liberusoftware/payment-paddle",
-            "version": "v1.0.4",
+            "version": "2.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-paddle.git",
-                "reference": "8837140303e29e98a03db2fc68869ea7be3e7291"
+                "reference": "0df9d76611ed1bbc8f6e66e8756d21708d86bc90"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-paddle/zipball/8837140303e29e98a03db2fc68869ea7be3e7291",
-                "reference": "8837140303e29e98a03db2fc68869ea7be3e7291",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-paddle/zipball/0df9d76611ed1bbc8f6e66e8756d21708d86bc90",
+                "reference": "0df9d76611ed1bbc8f6e66e8756d21708d86bc90",
                 "shasum": ""
             },
             "require": {
@@ -25972,15 +26013,14 @@
                 "liberusoftware/payment-contracts": "^1.0",
                 "php": "^8.5"
             },
+            "require-dev": {
+                "liberusoftware/package-testbench": "^1.7",
+                "pestphp/pest": "^5.3.3"
+            },
             "type": "liberu-module",
             "extra": {
                 "liberu": {
                     "name": "payment-paddle"
-                },
-                "laravel": {
-                    "providers": [
-                        "Liberu\\Payment\\Paddle\\PaddlePaymentServiceProvider"
-                    ]
                 }
             },
             "autoload": {
@@ -25988,28 +26028,38 @@
                     "Liberu\\Payment\\Paddle\\": "src/"
                 }
             },
+            "autoload-dev": {
+                "psr-4": {
+                    "Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "pest"
+                ]
+            },
             "license": [
                 "MIT"
             ],
-            "description": "Unified Paddle Billing merchant payment adapter implementing liberusoftware/payment-contracts.",
+            "description": "Paddle Billing adapter that is not available: it does not call the Paddle API and claims no payment capability.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-paddle/tree/v1.0.4",
+                "source": "https://github.com/liberusoftware/module-payment-paddle/tree/v2.0.0",
                 "issues": "https://github.com/liberusoftware/module-payment-paddle/issues"
             },
-            "time": "2026-12-15T16:28:19+00:00"
+            "time": "2026-12-27T05:34:05+00:00"
         },
         {
             "name": "liberusoftware/payment-paypal",
-            "version": "v1.0.4",
+            "version": "2.0.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-paypal.git",
-                "reference": "7ca6b51aae6cc6e85290a8c75a36f60094bdd9df"
+                "reference": "2460aa40214ce59528c0bf211f3a652995007ba9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-paypal/zipball/7ca6b51aae6cc6e85290a8c75a36f60094bdd9df",
-                "reference": "7ca6b51aae6cc6e85290a8c75a36f60094bdd9df",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-paypal/zipball/2460aa40214ce59528c0bf211f3a652995007ba9",
+                "reference": "2460aa40214ce59528c0bf211f3a652995007ba9",
                 "shasum": ""
             },
             "require": {
@@ -26018,15 +26068,14 @@
                 "liberusoftware/payment-contracts": "^1.0",
                 "php": "^8.5"
             },
+            "require-dev": {
+                "liberusoftware/package-testbench": "^1.7",
+                "pestphp/pest": "^5.3.3"
+            },
             "type": "liberu-module",
             "extra": {
                 "liberu": {
                     "name": "payment-paypal"
-                },
-                "laravel": {
-                    "providers": [
-                        "Liberu\\Payment\\PayPal\\PayPalPaymentServiceProvider"
-                    ]
                 }
             },
             "autoload": {
@@ -26034,28 +26083,38 @@
                     "Liberu\\Payment\\PayPal\\": "src/"
                 }
             },
+            "autoload-dev": {
+                "psr-4": {
+                    "Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "pest"
+                ]
+            },
             "license": [
                 "MIT"
             ],
-            "description": "Unified PayPal merchant payment adapter implementing liberusoftware/payment-contracts.",
+            "description": "PayPal adapter that is not available: it does not call the PayPal API and claims no payment capability.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-paypal/tree/v1.0.4",
+                "source": "https://github.com/liberusoftware/module-payment-paypal/tree/v2.0.1",
                 "issues": "https://github.com/liberusoftware/module-payment-paypal/issues"
             },
-            "time": "2026-12-15T16:28:22+00:00"
+            "time": "2026-12-27T05:32:52+00:00"
         },
         {
             "name": "liberusoftware/payment-square",
-            "version": "v1.0.4",
+            "version": "2.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-square.git",
-                "reference": "c79a7f5cf30a1ccdae1a1dcefafbed7a57734c69"
+                "reference": "6bd3342d03e74e62e473f14f9c1eab5e3e09df33"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-square/zipball/c79a7f5cf30a1ccdae1a1dcefafbed7a57734c69",
-                "reference": "c79a7f5cf30a1ccdae1a1dcefafbed7a57734c69",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-square/zipball/6bd3342d03e74e62e473f14f9c1eab5e3e09df33",
+                "reference": "6bd3342d03e74e62e473f14f9c1eab5e3e09df33",
                 "shasum": ""
             },
             "require": {
@@ -26064,15 +26123,14 @@
                 "liberusoftware/payment-contracts": "^1.0",
                 "php": "^8.5"
             },
+            "require-dev": {
+                "liberusoftware/package-testbench": "^1.7",
+                "pestphp/pest": "^5.3.3"
+            },
             "type": "liberu-module",
             "extra": {
                 "liberu": {
                     "name": "payment-square"
-                },
-                "laravel": {
-                    "providers": [
-                        "Liberu\\Payment\\Square\\SquarePaymentServiceProvider"
-                    ]
                 }
             },
             "autoload": {
@@ -26080,28 +26138,38 @@
                     "Liberu\\Payment\\Square\\": "src/"
                 }
             },
+            "autoload-dev": {
+                "psr-4": {
+                    "Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "pest"
+                ]
+            },
             "license": [
                 "MIT"
             ],
-            "description": "Unified Square merchant payment adapter implementing liberusoftware/payment-contracts.",
+            "description": "Square adapter that is not available: it does not call the Square API and claims no payment capability.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-square/tree/v1.0.4",
+                "source": "https://github.com/liberusoftware/module-payment-square/tree/v2.0.0",
                 "issues": "https://github.com/liberusoftware/module-payment-square/issues"
             },
-            "time": "2026-12-15T16:28:26+00:00"
+            "time": "2026-12-27T05:39:19+00:00"
         },
         {
             "name": "liberusoftware/payment-stripe",
-            "version": "v1.0.4",
+            "version": "2.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-stripe.git",
-                "reference": "263a576d809f3259545be729bd33b4d50a050590"
+                "reference": "c09864ff5fc261e54f92dd1e9cd2d46007d570ec"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-stripe/zipball/263a576d809f3259545be729bd33b4d50a050590",
-                "reference": "263a576d809f3259545be729bd33b4d50a050590",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-stripe/zipball/c09864ff5fc261e54f92dd1e9cd2d46007d570ec",
+                "reference": "c09864ff5fc261e54f92dd1e9cd2d46007d570ec",
                 "shasum": ""
             },
             "require": {
@@ -26110,15 +26178,14 @@
                 "php": "^8.5",
                 "stripe/stripe-php": "^23.0"
             },
+            "require-dev": {
+                "liberusoftware/package-testbench": "^1.7",
+                "pestphp/pest": "^5.3.3"
+            },
             "type": "liberu-module",
             "extra": {
                 "liberu": {
                     "name": "payment-stripe"
-                },
-                "laravel": {
-                    "providers": [
-                        "Liberu\\Payment\\Stripe\\StripePaymentServiceProvider"
-                    ]
                 }
             },
             "autoload": {
@@ -26126,15 +26193,25 @@
                     "Liberu\\Payment\\Stripe\\": "src/"
                 }
             },
+            "autoload-dev": {
+                "psr-4": {
+                    "Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "pest"
+                ]
+            },
             "license": [
                 "MIT"
             ],
             "description": "Unified Stripe merchant payment adapter implementing liberusoftware/payment-contracts on stripe/stripe-php ^23.0.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-stripe/tree/v1.0.4",
+                "source": "https://github.com/liberusoftware/module-payment-stripe/tree/v2.0.0",
                 "issues": "https://github.com/liberusoftware/module-payment-stripe/issues"
             },
-            "time": "2026-12-15T16:28:30+00:00"
+            "time": "2026-12-27T05:23:46+00:00"
         },
         {
             "name": "liberusoftware/profiles",
@@ -40581,5 +40658,5 @@
         "php": "^8.5"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

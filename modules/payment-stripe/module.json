@@ -3,7 +3,7 @@
   "name": "payment-stripe",
   "display_name": "Payment Stripe Adapter",
   "description": "Unified Stripe merchant payment adapter extending liberusoftware/payment-contracts.",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "category": "adapter",
   "provider": "Liberu\\Payment\\Stripe\\StripePaymentServiceProvider",
   "requires": {
@@ -20,7 +20,6 @@
   "features": [
     "PaymentIntents",
     "SetupIntents",
-    "CustomerSession",
     "Captures & Refunds",
     "Webhook verification",
     "Disputes",

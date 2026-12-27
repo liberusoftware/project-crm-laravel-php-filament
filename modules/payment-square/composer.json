@@ -1,6 +1,7 @@
 {
   "name": "liberusoftware/payment-square",
-  "description": "Unified Square merchant payment adapter implementing liberusoftware/payment-contracts.",
+  "description": "Square adapter that is not available: it does not call the Square API and claims no payment capability.",
+  "version": "2.0.0",
   "type": "liberu-module",
   "license": "MIT",
   "require": {
@@ -17,11 +18,23 @@
   "extra": {
     "liberu": {
       "name": "payment-square"
-    },
-    "laravel": {
-      "providers": [
-        "Liberu\\Payment\\Square\\SquarePaymentServiceProvider"
-      ]
     }
+  },
+  "require-dev": {
+    "liberusoftware/package-testbench": "^1.7",
+    "pestphp/pest": "^5.3.3"
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
+  "config": {
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    }
+  },
+  "scripts": {
+    "test": "pest"
   }
 }

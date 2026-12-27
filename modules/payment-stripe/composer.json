@@ -1,6 +1,7 @@
 {
   "name": "liberusoftware/payment-stripe",
   "description": "Unified Stripe merchant payment adapter implementing liberusoftware/payment-contracts on stripe/stripe-php ^23.0.",
+  "version": "2.0.0",
   "type": "liberu-module",
   "license": "MIT",
   "require": {
@@ -17,11 +18,23 @@
   "extra": {
     "liberu": {
       "name": "payment-stripe"
-    },
-    "laravel": {
-      "providers": [
-        "Liberu\\Payment\\Stripe\\StripePaymentServiceProvider"
-      ]
     }
+  },
+  "require-dev": {
+    "liberusoftware/package-testbench": "^1.7",
+    "pestphp/pest": "^5.3.3"
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
+  "config": {
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    }
+  },
+  "scripts": {
+    "test": "pest"
   }
 }
