@@ -3,14 +3,14 @@
   "name": "payment-stripe",
   "display_name": "Payment Stripe Adapter",
   "description": "Unified Stripe merchant payment adapter extending liberusoftware/payment-contracts.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "category": "adapter",
   "provider": "Liberu\\Payment\\Stripe\\StripePaymentServiceProvider",
   "requires": {
     "php": "^8.5",
     "laravel": "^13.0",
     "packages": {
-      "liberusoftware/payment-contracts": "^1.0"
+      "liberusoftware/payment-contracts": "^1.2"
     }
   },
   "capabilities": [
@@ -19,6 +19,9 @@
   "default_enabled": false,
   "features": [
     "PaymentIntents",
+    "Off-session charges for renewals",
+    "Hosted Checkout Sessions",
+    "Administrator credential fields",
     "SetupIntents",
     "Captures & Refunds",
     "Webhook verification",

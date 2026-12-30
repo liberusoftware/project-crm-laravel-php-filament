@@ -75,6 +75,7 @@
             <directory>modules/crm-mobile-messaging/tests/Feature/MobileMessaging</directory>
             <directory>modules/crm-omnichannel-service/tests/Feature/OmnichannelService</directory>
             <directory>modules/crm-orders-and-payments-workspace/tests/Feature/OrdersAndPaymentsWorkspace</directory>
+            <directory>modules/payment-core/tests/Feature</directory>
             <directory>modules/crm-partner-relationship-management/tests/Feature/PartnerRelationshipManagement</directory>
             <directory>modules/crm-personalization/tests/Feature/Personalization</directory>
             <directory>modules/crm-playbooks-and-enablement/tests/Feature/PlaybooksAndEnablement</directory>

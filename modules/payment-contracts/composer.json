@@ -1,7 +1,7 @@
 {
   "name": "liberusoftware/payment-contracts",
   "description": "Provider-neutral merchant payment gateway contracts, DTOs, and lifecycle states for Liberu.",
-  "version": "1.1.4",
+  "version": "1.2.0",
   "type": "liberu-module",
   "license": "MIT",
   "require": {

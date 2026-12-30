@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- Added `ConfigurableGatewayContract` and `GatewayCredentialField`. An adapter declares the credentials an administrator must enter before it can be offered.
+- Added `HostedCheckoutContract`, `CreateHostedCheckoutCommand` and `HostedCheckoutSessionDto` for provider-hosted payment pages.
+- `CreatePaymentIntentCommand` takes `offSession`, to charge a saved payment method without the customer present. It defaults to `false`.
+
 ## 1.1.4
 - The composer description says lifecycle states, not a state machine: the package ships an enum and no transition rules.
 - The package registers through the module manager only, not Laravel package discovery.
