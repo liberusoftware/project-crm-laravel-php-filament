@@ -2,23 +2,17 @@
 
 declare(strict_types=1);
 
+use Liberu\Payment\Contracts\Contracts\DisputeAndChargebackHandlerContract;
+use Liberu\Payment\Contracts\Contracts\MerchantWebhookVerifierContract;
+use Liberu\Payment\Contracts\Contracts\OutboundPaymentAdapterContract;
+use Liberu\Payment\Contracts\Contracts\PaymentCaptureAndRefundContract;
 use Liberu\Payment\Contracts\Contracts\PaymentGatewayAdapterContract;
 use Liberu\Payment\Contracts\Contracts\PaymentGatewayRegistryContract;
-use Liberu\Payment\Contracts\DTOs\BeginPaymentMethodSetupCommand;
-use Liberu\Payment\Contracts\DTOs\CancelPaymentIntentCommand;
-use Liberu\Payment\Contracts\DTOs\CapturePaymentCommand;
-use Liberu\Payment\Contracts\DTOs\ConfirmPaymentIntentCommand;
-use Liberu\Payment\Contracts\DTOs\ConfirmPaymentMethodSetupCommand;
-use Liberu\Payment\Contracts\DTOs\CreatePaymentIntentCommand;
-use Liberu\Payment\Contracts\DTOs\DetachPaymentMethodCommand;
+use Liberu\Payment\Contracts\Contracts\PaymentIntentServiceContract;
+use Liberu\Payment\Contracts\Contracts\PayoutAndSettlementReconcilerContract;
+use Liberu\Payment\Contracts\Contracts\POSHardwareTerminalContract;
+use Liberu\Payment\Contracts\Contracts\SavedPaymentMethodVaultContract;
 use Liberu\Payment\Contracts\DTOs\MerchantAccountContextDto;
-use Liberu\Payment\Contracts\DTOs\MoneyAmount;
-use Liberu\Payment\Contracts\DTOs\RawWebhookPayloadDto;
-use Liberu\Payment\Contracts\DTOs\RefundPaymentCommand;
-use Liberu\Payment\Contracts\DTOs\SettlementQueryDto;
-use Liberu\Payment\Contracts\DTOs\SubmitDisputeEvidenceCommand;
-use Liberu\Payment\Contracts\DTOs\VoidPaymentCommand;
-use Liberu\Payment\Contracts\Enums\PaymentLifecycleState;
 use Liberu\Payment\PayPal\PayPalPaymentAdapter;
 use Liberu\Payment\PayPal\PayPalPaymentServiceProvider;
 use Tests\ModulePackageTestCase;
@@ -62,75 +56,56 @@ it('registers PayPalPaymentAdapter as singleton and into PaymentGatewayRegistryC
         ->and($registry->resolve('paypal'))->toBe($adapter);
 });
 
-it('exposes provider key, descriptor, and connection health', function () {
-    $adapter = new PayPalPaymentAdapter();
-    $descriptor = $adapter->descriptor();
+it('claims no payment capability', function () {
+    $descriptor = (new PayPalPaymentAdapter())->descriptor();
 
-    expect($adapter->providerKey())->toBe('paypal')
-        ->and($descriptor->providerKey)->toBe('paypal')
-        ->and($descriptor->displayName)->toBe('PayPal')
+    expect($descriptor->providerKey)->toBe('paypal')
+        ->and($descriptor->supportedMethods)->toBe([])
+        ->and($descriptor->supportedCurrencies)->toBe([])
+        ->and($descriptor->supportsAuthorizeOnly)->toBeFalse()
+        ->and($descriptor->supportsPartialCapture)->toBeFalse()
+        ->and($descriptor->supportsPartialRefund)->toBeFalse()
+        ->and($descriptor->supportsVaulting)->toBeFalse()
+        ->and($descriptor->supportsMandates)->toBeFalse()
+        ->and($descriptor->supportsDisputes)->toBeFalse()
+        ->and($descriptor->supportsSettlementReconciliation)->toBeFalse()
         ->and($descriptor->supportsPosTerminal)->toBeFalse();
-
-    $healthy = $adapter->testConnection(new MerchantAccountContextDto('t1', 'paypal', ['client_id' => 'pp_test'], true));
-    $unhealthy = $adapter->testConnection(new MerchantAccountContextDto('t1', 'paypal', [], false));
-
-    expect($healthy->healthy)->toBeTrue()
-        ->and($healthy->message)->toBe('PayPal credentials configured.')
-        ->and($unhealthy->healthy)->toBeFalse()
-        ->and($unhealthy->message)->toBe('PayPal credentials missing.');
 });
 
-it('handles intents, capture, void, refund, vaulting, disputes, and settlements', function () {
-    $adapter = new PayPalPaymentAdapter();
-    $account = new MerchantAccountContextDto('t1', 'paypal', ['client_id' => 'pp_test']);
-    $amount = new MoneyAmount(2900, 'USD');
+it('never reports a healthy connection, even with credentials', function (array $credentials, bool $sandbox) {
+    $health = (new PayPalPaymentAdapter())->testConnection(new MerchantAccountContextDto('t1', 'paypal', $credentials, $sandbox));
 
-    $autoIntent = $adapter->createIntent(new CreatePaymentIntentCommand($account, $amount, 'idem_1', returnUrl: 'https://example.test/return', captureImmediately: true));
-    $manualIntent = $adapter->createIntent(new CreatePaymentIntentCommand($account, $amount, 'idem_2', captureImmediately: false));
-    $confirmed = $adapter->confirmIntent(new ConfirmPaymentIntentCommand($account, 'paypal_idem_1', 'idem_3'));
-    $cancelled = $adapter->cancelIntent(new CancelPaymentIntentCommand($account, 'paypal_idem_1', 'idem_4'));
-    $capturedWithAmount = $adapter->capture(new CapturePaymentCommand($account, 'paypal_idem_2', 'idem_5', $amount));
-    $capturedDefault = $adapter->capture(new CapturePaymentCommand($account, 'paypal_idem_2', 'idem_6'));
-    $voided = $adapter->voidAuthorization(new VoidPaymentCommand($account, 'paypal_idem_2', 'idem_7'));
-    $refunded = $adapter->refund(new RefundPaymentCommand($account, 'paypal_idem_1', $amount, 'idem_8'));
-    $setup = $adapter->beginSetup(new BeginPaymentMethodSetupCommand($account, 'cus_1', 'idem_9', 'https://example.test/setup'));
-    $vaulted = $adapter->confirmSetup(new ConfirmPaymentMethodSetupCommand($account, $setup->setupReferenceId, 'idem_10'));
-    $adapter->detachPaymentMethod(new DetachPaymentMethodCommand($account, $vaulted->providerMethodId));
-    $dispute = $adapter->fetchDispute('dp_1', $account);
-    $evidence = $adapter->submitEvidence(new SubmitDisputeEvidenceCommand($account, 'dp_1', ['note' => 'proof']));
-    $settlements = $adapter->listSettlementTransactions(new SettlementQueryDto($account));
+    expect($health->healthy)->toBeFalse()
+        ->and($health->message)->toBe(PayPalPaymentAdapter::UNAVAILABLE)
+        ->and($health->details)->toBe(['implemented' => false]);
+})->with([
+    'no credentials' => [[], false],
+    'sandbox credentials' => [['api_key' => 'test_key', 'secret' => 'test_secret'], true],
+    'live credentials' => [['api_key' => 'live_key', 'secret' => 'live_secret'], false],
+]);
 
-    expect($autoIntent->state)->toBe(PaymentLifecycleState::RequiresCustomerAction)
-        ->and($manualIntent->state)->toBe(PaymentLifecycleState::Authorized)
-        ->and($confirmed->state)->toBe(PaymentLifecycleState::Captured)
-        ->and($cancelled->state)->toBe(PaymentLifecycleState::Cancelled)
-        ->and($capturedWithAmount->capturedAmount->amountMinor)->toBe(2900)
-        ->and($capturedDefault->capturedAmount->amountMinor)->toBe(0)
-        ->and($voided->state)->toBe(PaymentLifecycleState::Voided)
-        ->and($refunded->providerRefundId)->toBe('paypal_ref_idem_8')
-        ->and($setup->setupReferenceId)->toBe('paypal_setup_idem_9')
-        ->and($vaulted->methodType)->toBe('paypal')
-        ->and($dispute->status)->toBe('open')
-        ->and($evidence->status)->toBe('under_review')
-        ->and($settlements)->toBe([]);
+// Some contracts are newer than the oldest payment-contracts release this supports.
+it('implements no operation, so payments, refunds and webhooks are refused', function (string $contract) {
+    expect(new PayPalPaymentAdapter())->not->toBeInstanceOf($contract);
+})->with(array_values(array_filter([
+    PaymentIntentServiceContract::class,
+    PaymentCaptureAndRefundContract::class,
+    MerchantWebhookVerifierContract::class,
+    SavedPaymentMethodVaultContract::class,
+    DisputeAndChargebackHandlerContract::class,
+    PayoutAndSettlementReconcilerContract::class,
+    POSHardwareTerminalContract::class,
+    OutboundPaymentAdapterContract::class,
+], interface_exists(...))));
+
+it('implements only the base adapter contract', function () {
+    expect(array_values(class_implements(PayPalPaymentAdapter::class)))->toBe([PaymentGatewayAdapterContract::class]);
 });
 
-it('verifies and parses PayPal webhooks and rejects invalid signatures', function () {
-    $adapter = new PayPalPaymentAdapter();
-    $secret = 'pp_webhook_secret';
-    $body = json_encode(['id' => 'evt_pp_1', 'event_type' => 'PAYMENT.CAPTURE.COMPLETED', 'resource_id' => 'cap_1'], JSON_THROW_ON_ERROR);
-    $sig = hash_hmac('sha256', $body, $secret);
+it('advertises no capability in its manifest', function () {
+    $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/module.json'), true, flags: JSON_THROW_ON_ERROR);
 
-    $parsed = $adapter->verifyAndParse(new RawWebhookPayloadDto('paypal', $body, ['PAYPAL-TRANSMISSION-SIG' => [$sig]], $secret));
-    $parsedLower = $adapter->verifyAndParse(new RawWebhookPayloadDto('paypal', $body, ['paypal-transmission-sig' => $sig], $secret));
-    $parsedFallback = $adapter->verifyAndParse(new RawWebhookPayloadDto('paypal', '', [], $secret));
-
-    expect($parsed->providerEventId)->toBe('evt_pp_1')
-        ->and($parsed->eventType)->toBe('PAYMENT.CAPTURE.COMPLETED')
-        ->and($parsed->providerReference)->toBe('cap_1')
-        ->and($parsedLower->providerEventId)->toBe('evt_pp_1')
-        ->and($parsedFallback->eventType)->toBe('unknown');
-
-    expect(fn () => $adapter->verifyAndParse(new RawWebhookPayloadDto('paypal', $body, ['PAYPAL-TRANSMISSION-SIG' => 'bad'], $secret)))
-        ->toThrow(RuntimeException::class, 'Invalid PayPal webhook signature.');
+    expect($manifest['capabilities'])->toBe([])
+        ->and($manifest['default_enabled'])->toBeFalse()
+        ->and($manifest['features'])->toBe(['Unavailable: no payment capability until the PayPal API is implemented']);
 });

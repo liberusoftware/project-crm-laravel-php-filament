@@ -4,24 +4,17 @@ declare(strict_types=1);
 
 use Liberu\Payment\Adyen\AdyenPaymentAdapter;
 use Liberu\Payment\Adyen\AdyenPaymentServiceProvider;
+use Liberu\Payment\Contracts\Contracts\DisputeAndChargebackHandlerContract;
+use Liberu\Payment\Contracts\Contracts\MerchantWebhookVerifierContract;
+use Liberu\Payment\Contracts\Contracts\OutboundPaymentAdapterContract;
+use Liberu\Payment\Contracts\Contracts\PaymentCaptureAndRefundContract;
 use Liberu\Payment\Contracts\Contracts\PaymentGatewayAdapterContract;
 use Liberu\Payment\Contracts\Contracts\PaymentGatewayRegistryContract;
-use Liberu\Payment\Contracts\DTOs\BeginPaymentMethodSetupCommand;
-use Liberu\Payment\Contracts\DTOs\CancelPaymentIntentCommand;
-use Liberu\Payment\Contracts\DTOs\CapturePaymentCommand;
-use Liberu\Payment\Contracts\DTOs\ConfirmPaymentIntentCommand;
-use Liberu\Payment\Contracts\DTOs\ConfirmPaymentMethodSetupCommand;
-use Liberu\Payment\Contracts\DTOs\CreatePaymentIntentCommand;
-use Liberu\Payment\Contracts\DTOs\CreateTerminalPaymentCommand;
-use Liberu\Payment\Contracts\DTOs\DetachPaymentMethodCommand;
+use Liberu\Payment\Contracts\Contracts\PaymentIntentServiceContract;
+use Liberu\Payment\Contracts\Contracts\PayoutAndSettlementReconcilerContract;
+use Liberu\Payment\Contracts\Contracts\POSHardwareTerminalContract;
+use Liberu\Payment\Contracts\Contracts\SavedPaymentMethodVaultContract;
 use Liberu\Payment\Contracts\DTOs\MerchantAccountContextDto;
-use Liberu\Payment\Contracts\DTOs\MoneyAmount;
-use Liberu\Payment\Contracts\DTOs\RawWebhookPayloadDto;
-use Liberu\Payment\Contracts\DTOs\RefundPaymentCommand;
-use Liberu\Payment\Contracts\DTOs\SettlementQueryDto;
-use Liberu\Payment\Contracts\DTOs\SubmitDisputeEvidenceCommand;
-use Liberu\Payment\Contracts\DTOs\VoidPaymentCommand;
-use Liberu\Payment\Contracts\Enums\PaymentLifecycleState;
 use Tests\ModulePackageTestCase;
 
 uses(ModulePackageTestCase::class);
@@ -63,79 +56,56 @@ it('registers AdyenPaymentAdapter as singleton and into PaymentGatewayRegistryCo
         ->and($registry->resolve('adyen'))->toBe($adapter);
 });
 
-it('exposes provider key, descriptor, and connection health', function () {
-    $adapter = new AdyenPaymentAdapter();
-    $descriptor = $adapter->descriptor();
+it('claims no payment capability', function () {
+    $descriptor = (new AdyenPaymentAdapter())->descriptor();
 
-    expect($adapter->providerKey())->toBe('adyen')
-        ->and($descriptor->providerKey)->toBe('adyen')
-        ->and($descriptor->displayName)->toBe('Adyen')
-        ->and($descriptor->supportsMandates)->toBeTrue()
-        ->and($descriptor->supportsPosTerminal)->toBeTrue();
-
-    $healthy = $adapter->testConnection(new MerchantAccountContextDto('t1', 'adyen', ['api_key' => 'AQE_test'], true));
-    $unhealthy = $adapter->testConnection(new MerchantAccountContextDto('t1', 'adyen', [], false));
-
-    expect($healthy->healthy)->toBeTrue()
-        ->and($healthy->message)->toBe('Adyen credentials configured.')
-        ->and($unhealthy->healthy)->toBeFalse()
-        ->and($unhealthy->message)->toBe('Adyen credentials missing.');
+    expect($descriptor->providerKey)->toBe('adyen')
+        ->and($descriptor->supportedMethods)->toBe([])
+        ->and($descriptor->supportedCurrencies)->toBe([])
+        ->and($descriptor->supportsAuthorizeOnly)->toBeFalse()
+        ->and($descriptor->supportsPartialCapture)->toBeFalse()
+        ->and($descriptor->supportsPartialRefund)->toBeFalse()
+        ->and($descriptor->supportsVaulting)->toBeFalse()
+        ->and($descriptor->supportsMandates)->toBeFalse()
+        ->and($descriptor->supportsDisputes)->toBeFalse()
+        ->and($descriptor->supportsSettlementReconciliation)->toBeFalse()
+        ->and($descriptor->supportsPosTerminal)->toBeFalse();
 });
 
-it('handles intents, capture, void, refund, vaulting, disputes, settlements, and POS terminal payments', function () {
-    $adapter = new AdyenPaymentAdapter();
-    $account = new MerchantAccountContextDto('t1', 'adyen', ['api_key' => 'AQE_test']);
-    $amount = new MoneyAmount(7500, 'EUR');
+it('never reports a healthy connection, even with credentials', function (array $credentials, bool $sandbox) {
+    $health = (new AdyenPaymentAdapter())->testConnection(new MerchantAccountContextDto('t1', 'adyen', $credentials, $sandbox));
 
-    $autoIntent = $adapter->createIntent(new CreatePaymentIntentCommand($account, $amount, 'idem_1', returnUrl: 'https://example.test/return', captureImmediately: true));
-    $manualIntent = $adapter->createIntent(new CreatePaymentIntentCommand($account, $amount, 'idem_2', captureImmediately: false));
-    $confirmed = $adapter->confirmIntent(new ConfirmPaymentIntentCommand($account, 'adyen_idem_1', 'idem_3'));
-    $cancelled = $adapter->cancelIntent(new CancelPaymentIntentCommand($account, 'adyen_idem_1', 'idem_4'));
-    $capturedWithAmount = $adapter->capture(new CapturePaymentCommand($account, 'adyen_idem_2', 'idem_5', $amount));
-    $capturedDefault = $adapter->capture(new CapturePaymentCommand($account, 'adyen_idem_2', 'idem_6'));
-    $voided = $adapter->voidAuthorization(new VoidPaymentCommand($account, 'adyen_idem_2', 'idem_7'));
-    $refunded = $adapter->refund(new RefundPaymentCommand($account, 'adyen_idem_1', $amount, 'idem_8'));
-    $setup = $adapter->beginSetup(new BeginPaymentMethodSetupCommand($account, 'cus_1', 'idem_9', 'https://example.test/setup'));
-    $vaulted = $adapter->confirmSetup(new ConfirmPaymentMethodSetupCommand($account, $setup->setupReferenceId, 'idem_10'));
-    $adapter->detachPaymentMethod(new DetachPaymentMethodCommand($account, $vaulted->providerMethodId));
-    $dispute = $adapter->fetchDispute('dp_1', $account);
-    $evidence = $adapter->submitEvidence(new SubmitDisputeEvidenceCommand($account, 'dp_1', ['note' => 'proof']));
-    $settlements = $adapter->listSettlementTransactions(new SettlementQueryDto($account));
-    $terminal = $adapter->createTerminalPayment(new CreateTerminalPaymentCommand($account, 'poi_1', $amount, 'idem_term_1'));
+    expect($health->healthy)->toBeFalse()
+        ->and($health->message)->toBe(AdyenPaymentAdapter::UNAVAILABLE)
+        ->and($health->details)->toBe(['implemented' => false]);
+})->with([
+    'no credentials' => [[], false],
+    'sandbox credentials' => [['api_key' => 'test_key', 'secret' => 'test_secret'], true],
+    'live credentials' => [['api_key' => 'live_key', 'secret' => 'live_secret'], false],
+]);
 
-    expect($autoIntent->state)->toBe(PaymentLifecycleState::RequiresCustomerAction)
-        ->and($manualIntent->state)->toBe(PaymentLifecycleState::Authorized)
-        ->and($confirmed->state)->toBe(PaymentLifecycleState::Captured)
-        ->and($cancelled->state)->toBe(PaymentLifecycleState::Cancelled)
-        ->and($capturedWithAmount->capturedAmount->amountMinor)->toBe(7500)
-        ->and($capturedDefault->capturedAmount->amountMinor)->toBe(0)
-        ->and($voided->state)->toBe(PaymentLifecycleState::Voided)
-        ->and($refunded->providerRefundId)->toBe('adyen_ref_idem_8')
-        ->and($setup->setupReferenceId)->toBe('adyen_setup_idem_9')
-        ->and($vaulted->methodType)->toBe('card')
-        ->and($dispute->status)->toBe('open')
-        ->and($evidence->status)->toBe('under_review')
-        ->and($settlements)->toBe([])
-        ->and($terminal->providerPaymentId)->toBe('adyen_term_idem_term_1')
-        ->and($terminal->state)->toBe(PaymentLifecycleState::Processing);
+// Some contracts are newer than the oldest payment-contracts release this supports.
+it('implements no operation, so payments, refunds and webhooks are refused', function (string $contract) {
+    expect(new AdyenPaymentAdapter())->not->toBeInstanceOf($contract);
+})->with(array_values(array_filter([
+    PaymentIntentServiceContract::class,
+    PaymentCaptureAndRefundContract::class,
+    MerchantWebhookVerifierContract::class,
+    SavedPaymentMethodVaultContract::class,
+    DisputeAndChargebackHandlerContract::class,
+    PayoutAndSettlementReconcilerContract::class,
+    POSHardwareTerminalContract::class,
+    OutboundPaymentAdapterContract::class,
+], interface_exists(...))));
+
+it('implements only the base adapter contract', function () {
+    expect(array_values(class_implements(AdyenPaymentAdapter::class)))->toBe([PaymentGatewayAdapterContract::class]);
 });
 
-it('verifies and parses Adyen webhooks and rejects invalid signatures', function () {
-    $adapter = new AdyenPaymentAdapter();
-    $secret = 'adyen_hmac_secret';
-    $body = json_encode(['id' => 'evt_adyen_1', 'event_type' => 'AUTHORISATION', 'resource_id' => 'psp_1'], JSON_THROW_ON_ERROR);
-    $sig = hash_hmac('sha256', $body, $secret);
+it('advertises no capability in its manifest', function () {
+    $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/module.json'), true, flags: JSON_THROW_ON_ERROR);
 
-    $parsed = $adapter->verifyAndParse(new RawWebhookPayloadDto('adyen', $body, ['X-Adyen-Hmac-Signature' => [$sig]], $secret));
-    $parsedLower = $adapter->verifyAndParse(new RawWebhookPayloadDto('adyen', $body, ['x-adyen-hmac-signature' => $sig], $secret));
-    $parsedFallback = $adapter->verifyAndParse(new RawWebhookPayloadDto('adyen', '', [], $secret));
-
-    expect($parsed->providerEventId)->toBe('evt_adyen_1')
-        ->and($parsed->eventType)->toBe('AUTHORISATION')
-        ->and($parsed->providerReference)->toBe('psp_1')
-        ->and($parsedLower->providerEventId)->toBe('evt_adyen_1')
-        ->and($parsedFallback->eventType)->toBe('unknown');
-
-    expect(fn () => $adapter->verifyAndParse(new RawWebhookPayloadDto('adyen', $body, ['X-Adyen-Hmac-Signature' => 'bad'], $secret)))
-        ->toThrow(RuntimeException::class, 'Invalid Adyen webhook signature.');
+    expect($manifest['capabilities'])->toBe([])
+        ->and($manifest['default_enabled'])->toBeFalse()
+        ->and($manifest['features'])->toBe(['Unavailable: no payment capability until the Adyen API is implemented']);
 });

@@ -118,7 +118,7 @@ final readonly class StripePaymentAdapter implements DisputeAndChargebackHandler
             state: $this->mapIntentStatus((string) $intent->status),
             amount: new MoneyAmount((int) $intent->amount, strtoupper((string) $intent->currency)),
             clientSecret: is_string($intent->client_secret) ? $intent->client_secret : null,
-            redirectUrl: is_string($intent->next_action?->redirect_to_url?->url ?? null) ? $intent->next_action->redirect_to_url->url : null,
+            redirectUrl: $this->redirectUrl($intent->next_action?->toArray() ?? []),
         );
     }
 
@@ -355,6 +355,13 @@ final readonly class StripePaymentAdapter implements DisputeAndChargebackHandler
             'stripe_version' => $account->apiVersion ?? config('services.stripe.api_version', self::DEFAULT_API_VERSION),
             'max_network_retries' => 2,
         ]);
+    }
+
+    private function redirectUrl(array $nextAction): ?string
+    {
+        $url = $nextAction['redirect_to_url']['url'] ?? null;
+
+        return is_string($url) ? $url : null;
     }
 
     private function mapIntentStatus(string $status): PaymentLifecycleState
