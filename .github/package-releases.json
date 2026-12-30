@@ -3745,19 +3745,19 @@
   },
   "liberusoftware/payment-contracts": {
     "path": "modules/payment-contracts",
-    "reference": "0fc608dab96b19e9bd8eda2ffdf6f052b5fc3f99",
+    "reference": "17c84f7f38b1b9baf9cd09b63b0cdbada75a384a",
     "repository": "https://github.com/liberusoftware/module-payment-contracts",
-    "source_signature": "2e61b550dcac006f490c7e4a541e2998c3b2df1e5cbe9f8a5bb6275e4ea80ade",
-    "source_tree": "c37d01759ef462a573f7f214404207513ba6e0dc",
-    "version": "1.1.4"
+    "source_signature": "951b39c4b8fd3396df7e5e62b467beb54389213863bd4f609f0b199fd9c29421",
+    "source_tree": "0b731089d24db429eebe5b05bc0ae204c263b007",
+    "version": "1.2.0"
   },
   "liberusoftware/payment-core": {
     "path": "modules/payment-core",
-    "reference": "9bb2606d83bec8bec670e2e29b10e8d3e5b9e7d9",
+    "reference": "551217e39d16b90f885fa51e8197062b01acf75f",
     "repository": "https://github.com/liberusoftware/module-payment-core",
-    "source_signature": "bdfdac9dadc877c3fcc74cd17bff8169bb7fabadd6e23cbf53c1eb5548cbf32f",
-    "source_tree": "b9728214e3a74f7ab1782180f9723ef9496b3ad9",
-    "version": "2.0.0"
+    "source_signature": "5bd9a00d39801c4e2cbe15bebcccb567491d1cab1b63a9c4973af1498e24000a",
+    "source_tree": "bafefa31833e92cd19fab82af2a4a5639f584f31",
+    "version": "2.1.1"
   },
   "liberusoftware/payment-gocardless": {
     "path": "modules/payment-gocardless",
@@ -3801,11 +3801,11 @@
   },
   "liberusoftware/payment-stripe": {
     "path": "modules/payment-stripe",
-    "reference": "c09864ff5fc261e54f92dd1e9cd2d46007d570ec",
+    "reference": "400d613b1d092e2b00ee648538b20d84831d893e",
     "repository": "https://github.com/liberusoftware/module-payment-stripe",
-    "source_signature": "bd1dbb63e98b2a3cab73650cfef256b1eb7e3908af8d449d31fab43e72dfd1c0",
-    "source_tree": "63b0567ad5e18ceee53af541f18d872dc74fe9e6",
-    "version": "2.0.0"
+    "source_signature": "e80350e6284260bbfa902502eff076bc4c17948ae2c3980920b1c995532de345",
+    "source_tree": "66d7743be4ef3c858da2f3385a75435cd102fb70",
+    "version": "2.1.0"
   },
   "liberusoftware/profiles": {
     "path": "modules/profiles",
