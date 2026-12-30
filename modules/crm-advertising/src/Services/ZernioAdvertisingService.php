@@ -8,6 +8,7 @@ namespace Liberu\CRM\Advertising\Services;
 use Liberu\CRM\ChannelGateway\Services\Zernio\ZernioClient;
 use Liberu\CRM\ChannelGateway\Services\Zernio\ZernioTenantService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 
 final class ZernioAdvertisingService
 {
@@ -16,40 +17,32 @@ final class ZernioAdvertisingService
     /** @return array<string, mixed> */
     public function listAds(Model $team, array $filters = []): array
     {
-        return $this->client->listAds($this->withProfile($team, $filters));
+        $filters['profileId'] = app(ZernioTenantService::class)->ensureProfile($team);
+
+        return $this->client->listAds((string) ($filters['adAccountId'] ?? 'all'), Arr::except($filters, ['adAccountId']));
     }
 
     /** @return array<string, mixed> */
     public function campaignAnalytics(Model $team, string $campaignId, array $filters = []): array
     {
-        return $this->client->getCampaignAnalytics($campaignId, $this->withProfile($team, $filters));
+        return $this->client->getCampaignAnalytics($campaignId, $filters);
     }
 
     /** @return array<string, mixed> */
     public function adAnalytics(Model $team, string $adId, array $filters = []): array
     {
-        return $this->client->getAdAnalytics($adId, $this->withProfile($team, $filters));
+        return $this->client->getAdAnalytics($adId, $filters);
     }
 
     /** @param array<string, mixed> $payload @return array<string, mixed> */
     public function createCampaign(Model $team, array $payload): array
     {
-        return $this->client->createCampaign(array_merge($payload, ['profileId' => app(ZernioTenantService::class)->ensureProfile($team)]));
+        return $this->client->createCampaign((string) $payload['adAccountId'], (string) $payload['accountId'], Arr::except($payload, ['adAccountId', 'accountId']));
     }
 
     /** @param array<string, mixed> $payload @return array<string, mixed> */
     public function updateCampaign(Model $team, string $campaignId, array $payload): array
     {
-        $payload['profileId'] = app(ZernioTenantService::class)->ensureProfile($team);
-
-        return $this->client->updateCampaign($campaignId, $payload);
-    }
-
-    /** @param array<string, mixed> $filters @return array<string, mixed> */
-    private function withProfile(Model $team, array $filters): array
-    {
-        $filters['profileId'] = app(ZernioTenantService::class)->ensureProfile($team);
-
-        return $filters;
+        return $this->client->updateCampaign($campaignId, Arr::except($payload, ['platform', 'accountId']));
     }
 }

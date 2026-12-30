@@ -7,6 +7,7 @@ namespace Liberu\CRM\ChannelGateway\Services\Zernio;
 use Liberu\CRM\MarketingResources\Services\PlatformConfiguration;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 
 final class ZernioTenantService
@@ -31,11 +32,7 @@ final class ZernioTenantService
             'crm_team_'.$team->getKey(),
             'Liberu CRM team '.$team->getKey(),
         );
-        $profileId = (string) (data_get($response, 'profile._id')
-            ?? data_get($response, 'profile.id')
-            ?? data_get($response, 'data._id')
-            ?? data_get($response, 'data.id')
-            ?? data_get($response, '_id'));
+        $profileId = (string) ($response['id'] ?? '');
 
         if ($profileId === '') {
             throw new ZernioException('Zernio did not return a profile identifier.');
@@ -56,7 +53,7 @@ final class ZernioTenantService
         return $this->client->getConnectUrl($platform, $this->ensureProfile($team), $redirectUrl);
     }
 
-    /** @return array<string, mixed> */
+    /** @return list<array<string, mixed>> */
     public function accounts(Model $team): array
     {
         return $this->client->listAccounts($this->ensureProfile($team));
@@ -65,9 +62,15 @@ final class ZernioTenantService
     /** @param array<string, mixed> $query @return array<string, mixed> */
     public function analytics(Model $team, array $query = []): array
     {
-        $query['profileId'] = $this->ensureProfile($team);
+        $profileId = $this->ensureProfile($team);
+        if (! isset($query['postId'])) {
+            return $this->client->getAnalytics(['profileId' => $profileId] + $query);
+        }
 
-        return $this->client->getAnalytics($query);
+        $response = $this->client->getAnalytics(Arr::except($query, ['profileId']));
+        $response['data'] = collect($response['data'] ?? [])->whereStrict('profileId', $profileId)->values()->all();
+
+        return $response;
     }
 
     /** @return array<string, mixed> */
@@ -103,9 +106,9 @@ final class ZernioTenantService
     }
 
     /** @return array<string, mixed> */
-    public function replyToComment(Model $team, string $commentId, string $accountId, string $message): array
+    public function replyToComment(string $commentId, string $message): array
     {
-        return $this->client->replyToComment($commentId, $accountId, $message, $this->ensureProfile($team));
+        return $this->client->replyToComment($commentId, $message);
     }
 
     public function provisionIfConfigured(Model $team): void

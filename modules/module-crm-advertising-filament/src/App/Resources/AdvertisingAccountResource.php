@@ -73,10 +73,8 @@ class AdvertisingAccountResource extends Resource
                                     return [];
                                 }
                                 try {
-                                    $result = app(ZernioTenantService::class)->accounts(Filament::getTenant());
-
-                                    return collect(data_get($result, 'accounts', data_get($result, 'data.accounts', [])))->filter(fn ($row) => is_array($row) && isset($row['_id']))
-                                        ->mapWithKeys(fn ($row) => [$row['_id'] => ucfirst($row['platform'] ?? '').' — '.($row['displayName'] ?? $row['username'] ?? $row['_id'])])->all();
+                                    return collect(app(ZernioTenantService::class)->accounts(Filament::getTenant()))->filter(fn ($row) => isset($row['id']))
+                                        ->mapWithKeys(fn ($row) => [$row['id'] => ucfirst($row['platform'] ?? '').' — '.($row['displayName'] ?? $row['username'] ?? $row['id'])])->all();
                                 } catch (\Throwable $exception) {
                                     report($exception);
 

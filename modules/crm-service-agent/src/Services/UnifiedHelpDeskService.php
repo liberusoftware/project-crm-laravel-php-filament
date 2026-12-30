@@ -26,6 +26,8 @@ use Throwable;
 
 class UnifiedHelpDeskService
 {
+    private const ZERNIO_THREAD_ID_PLATFORMS = ['telegram', 'whatsapp', 'sms', 'rcs', 'slack', 'tiktok', 'imessage', 'line', 'wechat', 'googlechat', 'teams'];
+
     protected $cacheTimeout = 300; // 5 minutes
 
     public function __construct(protected WhatsAppBusinessService $whatsAppService, protected FacebookMessengerService $facebookMessengerService, protected GmailService $gmailService, protected OutlookService $outlookService, protected ImapService $imapService, protected Pop3Service $pop3Service, protected ?ZernioClient $zernioClient = null, protected ?ZernioTenantService $zernioTenants = null) {}
@@ -117,7 +119,8 @@ class UnifiedHelpDeskService
                 $response = $this->zernioClient->listConversations(array_filter([
                     'profileId' => $this->zernioTenants->ensureProfile($team),
                     'limit' => 100,
-                    'sortOrder' => 'desc',
+                    'sort' => 'last-message-desc',
+                    'include' => 'unreadCount',
                 ]));
 
                 foreach (data_get($response, 'data', []) as $conversation) {
@@ -125,6 +128,7 @@ class UnifiedHelpDeskService
                         continue;
                     }
 
+                    $conversation['id'] = $this->zernioThreadId($conversation);
                     $message = $this->formatZernioConversation($conversation);
                     $messages->push($message);
                     app(SyncExternalConversation::class)->execute((int) $team->getKey(), [
@@ -172,8 +176,7 @@ class UnifiedHelpDeskService
                 throw new InvalidArgumentException('Zernio is not configured.');
             }
 
-            $profileId = $this->zernioTenants->ensureProfile($team);
-            $result = $this->zernioClient->sendInboxMessage((string) $messageId, $accountId, (string) $content, $profileId);
+            $result = $this->zernioClient->sendInboxMessage((string) $messageId, $accountId, (string) $content);
             Cache::forget('messages_all');
             Event::dispatch(new MessageReplySent($messageId, $content, $channel, $accountId));
 
@@ -279,6 +282,14 @@ class UnifiedHelpDeskService
             ],
             default => [],
         };
+    }
+
+    /** @param array<string, mixed> $conversation */
+    private function zernioThreadId(array $conversation): string
+    {
+        return (string) (in_array($conversation['platform'] ?? null, self::ZERNIO_THREAD_ID_PLATFORMS, true)
+            ? $conversation['id']
+            : $conversation['platformConversationId'] ?? $conversation['id']);
     }
 
     /** @param array<string, mixed> $conversation @return array<string, mixed> */

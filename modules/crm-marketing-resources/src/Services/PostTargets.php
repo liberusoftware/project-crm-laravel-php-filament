@@ -22,9 +22,9 @@ final class PostTargets
         }
         $options = [];
         try {
-            foreach ($this->accounts($team) as $account) {
-                if (isset($account['platform'], $account['_id']) && in_array($account['platform'], ZernioTenantService::PLATFORMS, true)) {
-                    $options[$account['platform'].'::'.$account['_id']] = ucfirst($account['platform']).' — '.($account['displayName'] ?? $account['username'] ?? $account['_id']);
+            foreach ($this->tenants->accounts($team) as $account) {
+                if (isset($account['platform'], $account['id']) && in_array($account['platform'], ZernioTenantService::PLATFORMS, true)) {
+                    $options[$account['platform'].'::'.$account['id']] = ucfirst($account['platform']).' — '.($account['displayName'] ?? $account['username'] ?? $account['id']);
                 }
             }
         } catch (\Throwable $exception) {
@@ -45,8 +45,8 @@ final class PostTargets
             }
             if ($provider === 'zernio' && is_array($target)) {
                 $data = Validator::make($target, ['platform' => ['required', Rule::in(ZernioTenantService::PLATFORMS)], 'account_id' => ['required', 'string', 'max:255']])->validate();
-                $owned ??= $this->accounts($team);
-                if (! collect($owned)->contains(fn ($account) => ($account['platform'] ?? null) === $data['platform'] && ($account['_id'] ?? null) === $data['account_id'])) {
+                $owned ??= $this->tenants->accounts($team);
+                if (! collect($owned)->contains(fn ($account) => ($account['platform'] ?? null) === $data['platform'] && ($account['id'] ?? null) === $data['account_id'])) {
                     throw ValidationException::withMessages(['platforms' => 'Choose a connected account in this workspace.']);
                 }
                 $normalized[] = $data;
@@ -57,13 +57,5 @@ final class PostTargets
         }
 
         return $normalized;
-    }
-
-    private function accounts(Team $team): array
-    {
-        $response = $this->tenants->accounts($team);
-        $accounts = data_get($response, 'accounts', data_get($response, 'data.accounts', []));
-
-        return is_array($accounts) ? array_values(array_filter($accounts, 'is_array')) : [];
     }
 }

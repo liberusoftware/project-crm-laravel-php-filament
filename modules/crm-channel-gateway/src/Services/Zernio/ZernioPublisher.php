@@ -50,7 +50,7 @@ final class ZernioPublisher
         }
 
         $payload = [
-            'content' => (string) $post->content,
+            'content' => $post->content.(filled($post->link) ? "\n".$post->link : ''),
             'platforms' => $targets,
             'mediaItems' => array_values(array_filter([
                 filled($post->image_path) ? ['type' => 'image', 'url' => Storage::disk('public')->url($post->image_path)] : null,
@@ -62,9 +62,6 @@ final class ZernioPublisher
             $payload['timezone'] = config('app.timezone', 'UTC');
         } else {
             $payload['publishNow'] = true;
-        }
-        if (filled($post->link)) {
-            $payload['link'] = $post->link;
         }
 
         return $this->client->createPost($payload);
@@ -119,19 +116,14 @@ final class ZernioPublisher
         }
 
         $team = Team::query()->findOrFail((int) $teamId);
-        $accounts = $this->tenants->accounts($team);
-        $accounts = data_get($accounts, 'accounts', data_get($accounts, 'data.accounts', []));
-        if (! is_array($accounts)) {
-            throw new ZernioException('Zernio returned an invalid account list.');
-        }
 
         $allowed = [];
-        foreach ($accounts as $account) {
-            if (! is_array($account) || ! isset($account['platform'], $account['_id'])) {
+        foreach ($this->tenants->accounts($team) as $account) {
+            if (! isset($account['platform'], $account['id'])) {
                 continue;
             }
 
-            $allowed[(string) $account['platform']][] = (string) $account['_id'];
+            $allowed[(string) $account['platform']][] = (string) $account['id'];
         }
 
         return $allowed;

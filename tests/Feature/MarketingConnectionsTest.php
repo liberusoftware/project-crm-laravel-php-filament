@@ -59,8 +59,8 @@ it('rejects an invalid destination before making provider requests', function ()
 it('loads provider accounts and redirects only to a secure connection URL', function () {
     config(['services.zernio.mode' => 'zernio']);
     Http::fake([
-        '*/accounts*' => Http::response(['accounts' => [['_id' => 'account', 'platform' => 'twitter', 'displayName' => 'Remote account', 'isActive' => false]]]),
-        '*/connect/twitter*' => Http::response(['authUrl' => 'https://connect.example.test/start']),
+        '*/accounts*' => Http::response(['data' => [['id' => 'account', 'platform' => 'twitter', 'displayName' => 'Remote account', 'isActive' => false]]]),
+        '*/connections' => Http::response(['authUrl' => 'https://connect.example.test/start']),
     ]);
     Livewire::test(MarketingConnections::class)->assertSee('Remote account')->assertSee('Reconnect required')
         ->set('platform', 'twitter')->call('connect')->assertRedirect('https://connect.example.test/start');
@@ -68,7 +68,7 @@ it('loads provider accounts and redirects only to a secure connection URL', func
 
 it('reports provider discovery and connection failures without redirecting', function () {
     config(['services.zernio.mode' => 'zernio']);
-    Http::fake(['*/accounts*' => Http::response(['error' => 'Unavailable'], 503), '*/connect/facebook*' => Http::response(['authUrl' => 'http://insecure.example.test'])]);
+    Http::fake(['*/accounts*' => Http::response(['error' => 'Unavailable'], 503), '*/connections' => Http::response(['authUrl' => 'http://insecure.example.test'])]);
     Livewire::test(MarketingConnections::class)->assertNotified('Connections could not be loaded')
         ->call('connect')->assertNotified('Connection could not be started')->assertNoRedirect();
 });

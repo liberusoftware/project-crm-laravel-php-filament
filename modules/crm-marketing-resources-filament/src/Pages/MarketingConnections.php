@@ -56,9 +56,7 @@ final class MarketingConnections extends Page
         $team = Filament::getTenant();
         try {
             if ($this->provider === 'zernio') {
-                $result = app(ZernioTenantService::class)->accounts($team);
-                $accounts = data_get($result, 'accounts', data_get($result, 'data.accounts', []));
-                $this->accounts = array_map(fn ($account) => ['id' => $account['_id'] ?? '', 'platform' => $account['platform'] ?? '', 'name' => $account['displayName'] ?? $account['username'] ?? $account['platform'] ?? 'Account', 'status' => ($account['isActive'] ?? true) ? 'Connected' : 'Reconnect required'], is_array($accounts) ? $accounts : []);
+                $this->accounts = array_map(fn ($account) => ['id' => $account['id'] ?? '', 'platform' => $account['platform'] ?? '', 'name' => $account['displayName'] ?? $account['username'] ?? $account['platform'] ?? 'Account', 'status' => ($account['isActive'] ?? true) ? 'Connected' : 'Reconnect required'], app(ZernioTenantService::class)->accounts($team));
             } else {
                 $this->accounts = OAuthConfiguration::query()->where('team_id', $team->getKey())->whereIn('service_name', DirectPostPublisher::PLATFORMS)->get()->map(function ($account) {
                     $this->destinations[$account->id] = data_get($account->additional_settings, 'publishing_id', '');
@@ -81,7 +79,7 @@ final class MarketingConnections extends Page
         if ($provider === 'zernio') {
             try {
                 $result = app(ZernioTenantService::class)->connectUrl($team, $this->platform, self::getUrl());
-                $url = data_get($result, 'authUrl', data_get($result, 'url'));
+                $url = $result['authUrl'] ?? null;
                 abort_unless(is_string($url) && str_starts_with($url, 'https://'), 422);
                 $this->redirect($url);
             } catch (\Throwable $exception) {
