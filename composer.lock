@@ -25774,16 +25774,16 @@
         },
         {
             "name": "liberusoftware/payment-contracts",
-            "version": "1.1.4",
+            "version": "1.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-contracts.git",
-                "reference": "0fc608dab96b19e9bd8eda2ffdf6f052b5fc3f99"
+                "reference": "17c84f7f38b1b9baf9cd09b63b0cdbada75a384a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-contracts/zipball/0fc608dab96b19e9bd8eda2ffdf6f052b5fc3f99",
-                "reference": "0fc608dab96b19e9bd8eda2ffdf6f052b5fc3f99",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-contracts/zipball/17c84f7f38b1b9baf9cd09b63b0cdbada75a384a",
+                "reference": "17c84f7f38b1b9baf9cd09b63b0cdbada75a384a",
                 "shasum": ""
             },
             "require": {
@@ -25822,30 +25822,30 @@
             ],
             "description": "Provider-neutral merchant payment gateway contracts, DTOs, and lifecycle states for Liberu.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-contracts/tree/v1.1.4",
+                "source": "https://github.com/liberusoftware/module-payment-contracts/tree/v1.2.0",
                 "issues": "https://github.com/liberusoftware/module-payment-contracts/issues"
             },
-            "time": "2026-12-27T05:21:33+00:00"
+            "time": "2026-12-30T05:32:48+00:00"
         },
         {
             "name": "liberusoftware/payment-core",
-            "version": "2.0.0",
+            "version": "2.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-core.git",
-                "reference": "9bb2606d83bec8bec670e2e29b10e8d3e5b9e7d9"
+                "reference": "a98f3a3eddc494f6675ebb5773a234d0cddba63b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-core/zipball/9bb2606d83bec8bec670e2e29b10e8d3e5b9e7d9",
-                "reference": "9bb2606d83bec8bec670e2e29b10e8d3e5b9e7d9",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-core/zipball/a98f3a3eddc494f6675ebb5773a234d0cddba63b",
+                "reference": "a98f3a3eddc494f6675ebb5773a234d0cddba63b",
                 "shasum": ""
             },
             "require": {
                 "illuminate/database": "^13.0",
                 "illuminate/events": "^13.0",
                 "illuminate/support": "^13.0",
-                "liberusoftware/payment-contracts": "^1.1",
+                "liberusoftware/payment-contracts": "^1.2",
                 "php": "^8.5"
             },
             "require-dev": {
@@ -25876,12 +25876,12 @@
             "license": [
                 "MIT"
             ],
-            "description": "Provider-neutral gateway registry and capability-checked orchestration across registered payment adapters.",
+            "description": "Provider-neutral payment processing: gateway configuration and availability, an idempotent payment ledger, and verified webhook processing across registered payment adapters.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-core/tree/v2.0.0",
+                "source": "https://github.com/liberusoftware/module-payment-core/tree/v2.1.0",
                 "issues": "https://github.com/liberusoftware/module-payment-core/issues"
             },
-            "time": "2026-12-27T05:22:39+00:00"
+            "time": "2026-12-30T05:38:24+00:00"
         },
         {
             "name": "liberusoftware/payment-gocardless",
@@ -26160,21 +26160,21 @@
         },
         {
             "name": "liberusoftware/payment-stripe",
-            "version": "2.0.0",
+            "version": "2.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/liberusoftware/module-payment-stripe.git",
-                "reference": "c09864ff5fc261e54f92dd1e9cd2d46007d570ec"
+                "reference": "400d613b1d092e2b00ee648538b20d84831d893e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/liberusoftware/module-payment-stripe/zipball/c09864ff5fc261e54f92dd1e9cd2d46007d570ec",
-                "reference": "c09864ff5fc261e54f92dd1e9cd2d46007d570ec",
+                "url": "https://api.github.com/repos/liberusoftware/module-payment-stripe/zipball/400d613b1d092e2b00ee648538b20d84831d893e",
+                "reference": "400d613b1d092e2b00ee648538b20d84831d893e",
                 "shasum": ""
             },
             "require": {
                 "illuminate/support": "^13.0",
-                "liberusoftware/payment-contracts": "^1.0",
+                "liberusoftware/payment-contracts": "^1.2",
                 "php": "^8.5",
                 "stripe/stripe-php": "^23.0"
             },
@@ -26208,10 +26208,10 @@
             ],
             "description": "Unified Stripe merchant payment adapter implementing liberusoftware/payment-contracts on stripe/stripe-php ^23.0.",
             "support": {
-                "source": "https://github.com/liberusoftware/module-payment-stripe/tree/v2.0.0",
+                "source": "https://github.com/liberusoftware/module-payment-stripe/tree/v2.1.0",
                 "issues": "https://github.com/liberusoftware/module-payment-stripe/issues"
             },
-            "time": "2026-12-27T05:23:46+00:00"
+            "time": "2026-12-30T05:56:13+00:00"
         },
         {
             "name": "liberusoftware/profiles",

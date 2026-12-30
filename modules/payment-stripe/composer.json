@@ -1,13 +1,13 @@
 {
   "name": "liberusoftware/payment-stripe",
   "description": "Unified Stripe merchant payment adapter implementing liberusoftware/payment-contracts on stripe/stripe-php ^23.0.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "liberu-module",
   "license": "MIT",
   "require": {
     "php": "^8.5",
     "illuminate/support": "^13.0",
-    "liberusoftware/payment-contracts": "^1.0",
+    "liberusoftware/payment-contracts": "^1.2",
     "stripe/stripe-php": "^23.0"
   },
   "autoload": {

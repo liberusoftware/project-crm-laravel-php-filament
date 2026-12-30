@@ -17,5 +17,7 @@ final readonly class CreatePaymentIntentCommand
         public ?string $returnUrl = null,
         public bool $captureImmediately = true,
         public array $metadata = [],
+        // Charge a saved payment method without the customer present, as a renewal does.
+        public bool $offSession = false,
     ) {}
 }

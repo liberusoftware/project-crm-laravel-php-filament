@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Liberu\Payment\Stripe;
 
+use Liberu\Payment\Contracts\Contracts\ConfigurableGatewayContract;
 use Liberu\Payment\Contracts\Contracts\DisputeAndChargebackHandlerContract;
+use Liberu\Payment\Contracts\Contracts\HostedCheckoutContract;
 use Liberu\Payment\Contracts\Contracts\MerchantWebhookVerifierContract;
 use Liberu\Payment\Contracts\Contracts\PaymentCaptureAndRefundContract;
 use Liberu\Payment\Contracts\Contracts\PaymentGatewayAdapterContract;
@@ -18,9 +20,12 @@ use Liberu\Payment\Contracts\DTOs\CapturePaymentCommand;
 use Liberu\Payment\Contracts\DTOs\ConfirmPaymentIntentCommand;
 use Liberu\Payment\Contracts\DTOs\ConfirmPaymentMethodSetupCommand;
 use Liberu\Payment\Contracts\DTOs\ConnectionHealthDto;
+use Liberu\Payment\Contracts\DTOs\CreateHostedCheckoutCommand;
 use Liberu\Payment\Contracts\DTOs\CreatePaymentIntentCommand;
 use Liberu\Payment\Contracts\DTOs\CreateTerminalPaymentCommand;
 use Liberu\Payment\Contracts\DTOs\DetachPaymentMethodCommand;
+use Liberu\Payment\Contracts\DTOs\GatewayCredentialField;
+use Liberu\Payment\Contracts\DTOs\HostedCheckoutSessionDto;
 use Liberu\Payment\Contracts\DTOs\MerchantAccountContextDto;
 use Liberu\Payment\Contracts\DTOs\MerchantWebhookEventDto;
 use Liberu\Payment\Contracts\DTOs\MoneyAmount;
@@ -40,10 +45,14 @@ use Liberu\Payment\Contracts\DTOs\TerminalPaymentResultDto;
 use Liberu\Payment\Contracts\DTOs\VaultedPaymentMethodDto;
 use Liberu\Payment\Contracts\DTOs\VoidPaymentCommand;
 use Liberu\Payment\Contracts\Enums\PaymentLifecycleState;
+use Stripe\Checkout\Session;
+use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\CardException;
+use Stripe\PaymentIntent;
 use Stripe\StripeClient;
 use Stripe\Webhook;
 
-final readonly class StripePaymentAdapter implements DisputeAndChargebackHandlerContract, MerchantWebhookVerifierContract, PaymentCaptureAndRefundContract, PaymentGatewayAdapterContract, PaymentIntentServiceContract, PayoutAndSettlementReconcilerContract, POSHardwareTerminalContract, SavedPaymentMethodVaultContract
+final readonly class StripePaymentAdapter implements ConfigurableGatewayContract, DisputeAndChargebackHandlerContract, HostedCheckoutContract, MerchantWebhookVerifierContract, PaymentCaptureAndRefundContract, PaymentGatewayAdapterContract, PaymentIntentServiceContract, PayoutAndSettlementReconcilerContract, POSHardwareTerminalContract, SavedPaymentMethodVaultContract
 {
     public const DEFAULT_API_VERSION = '2026-02-25.clover';
 
@@ -71,17 +80,75 @@ final readonly class StripePaymentAdapter implements DisputeAndChargebackHandler
         );
     }
 
+    public function credentialFields(): array
+    {
+        return [
+            new GatewayCredentialField('secret_key', 'Secret key', help: 'sk_test_… or sk_live_…, or a restricted key with PaymentIntents, Checkout, Refunds and Customers access.'),
+            new GatewayCredentialField('publishable_key', 'Publishable key', secret: false, required: false, help: 'pk_test_… or pk_live_…; needed only for Stripe.js and Elements.'),
+            new GatewayCredentialField('webhook_secret', 'Webhook signing secret', help: 'whsec_… from the webhook endpoint that points at this application.'),
+        ];
+    }
+
     public function testConnection(MerchantAccountContextDto $account): ConnectionHealthDto
     {
-        $client = $this->client($account);
-        $balance = $client->balance->retrieve();
+        try {
+            $balance = $this->client($account)->balance->retrieve();
+        } catch (ApiErrorException $e) {
+            return new ConnectionHealthDto('stripe', false, 'Stripe rejected the request: '.$e->getMessage(), ['http_status' => $e->getHttpStatus()]);
+        }
+
+        $livemode = (bool) ($balance->livemode ?? ! $account->sandbox);
+        if ($livemode === $account->sandbox) {
+            return new ConnectionHealthDto('stripe', false, $livemode ? 'A live key is configured for test mode.' : 'A test key is configured for live mode.', ['livemode' => $livemode]);
+        }
 
         return new ConnectionHealthDto(
             providerKey: 'stripe',
             healthy: true,
             message: 'Stripe API connection verified.',
-            details: ['livemode' => (bool) ($balance->livemode ?? ! $account->sandbox)],
+            details: ['livemode' => $livemode],
         );
+    }
+
+    public function createCheckoutSession(CreateHostedCheckoutCommand $command): HostedCheckoutSessionDto
+    {
+        $metadata = array_merge($command->metadata, ['tenant_id' => $command->account->tenantId]);
+        $params = [
+            'mode' => 'payment',
+            'line_items' => [[
+                'quantity' => 1,
+                'price_data' => [
+                    'currency' => strtolower($command->amount->currency),
+                    'unit_amount' => $command->amount->amountMinor,
+                    'product_data' => ['name' => $command->lineItemName],
+                ],
+            ]],
+            'success_url' => $command->successUrl,
+            'cancel_url' => $command->cancelUrl,
+            'client_reference_id' => $command->idempotencyKey,
+            'metadata' => $metadata,
+            'payment_intent_data' => ['metadata' => $metadata],
+        ];
+        if ($command->customerReference !== null) {
+            $params['customer'] = $command->customerReference;
+        } elseif ($command->customerEmail !== null) {
+            $params['customer_email'] = $command->customerEmail;
+        }
+        if ($command->savePaymentMethod) {
+            $params['payment_intent_data']['setup_future_usage'] = 'off_session';
+            if ($command->customerReference === null) {
+                $params['customer_creation'] = 'always';
+            }
+        }
+
+        $session = $this->client($command->account)->checkout->sessions->create($params, ['idempotency_key' => $command->idempotencyKey]);
+
+        return $this->session($session);
+    }
+
+    public function retrieveCheckoutSession(MerchantAccountContextDto $account, string $sessionId): HostedCheckoutSessionDto
+    {
+        return $this->session($this->client($account)->checkout->sessions->retrieve($sessionId, ['expand' => ['payment_intent']]));
     }
 
     public function createIntent(CreatePaymentIntentCommand $command): PaymentIntentResultDto
@@ -98,7 +165,13 @@ final readonly class StripePaymentAdapter implements DisputeAndChargebackHandler
             $params['confirm'] = true;
             if ($command->returnUrl !== null) {
                 $params['return_url'] = $command->returnUrl;
+            } else {
+                // Without a return URL Stripe refuses to confirm methods that redirect.
+                $params['automatic_payment_methods']['allow_redirects'] = 'never';
             }
+        }
+        if ($command->offSession) {
+            $params['off_session'] = true;
         }
         if ($command->customerReference !== null) {
             $params['customer'] = $command->customerReference;
@@ -107,18 +180,23 @@ final readonly class StripePaymentAdapter implements DisputeAndChargebackHandler
             $params['description'] = $command->description;
         }
 
-        $intent = $this->client($command->account)->paymentIntents->create(
-            $params,
-            ['idempotency_key' => $command->idempotencyKey],
-        );
+        try {
+            $intent = $this->client($command->account)->paymentIntents->create(
+                $params,
+                ['idempotency_key' => $command->idempotencyKey],
+            );
+        } catch (CardException $e) {
+            return $this->declined($e, $command->amount);
+        }
 
         return new PaymentIntentResultDto(
             providerKey: 'stripe',
             providerIntentId: (string) $intent->id,
             state: $this->mapIntentStatus((string) $intent->status),
             amount: new MoneyAmount((int) $intent->amount, strtoupper((string) $intent->currency)),
-            clientSecret: is_string($intent->client_secret) ? $intent->client_secret : null,
-            redirectUrl: $this->redirectUrl($intent->next_action?->toArray() ?? []),
+            clientSecret: is_string($intent->client_secret ?? null) ? $intent->client_secret : null,
+            redirectUrl: $this->redirectUrl(($intent->next_action ?? null)?->toArray() ?? []),
+            rawMetadata: $this->failure($intent),
         );
     }
 
@@ -129,18 +207,24 @@ final readonly class StripePaymentAdapter implements DisputeAndChargebackHandler
             $params['payment_method'] = $command->paymentMethodToken;
         }
 
-        $intent = $this->client($command->account)->paymentIntents->confirm(
-            $command->providerIntentId,
-            $params,
-            ['idempotency_key' => $command->idempotencyKey],
-        );
+        try {
+            $intent = $this->client($command->account)->paymentIntents->confirm(
+                $command->providerIntentId,
+                $params,
+                ['idempotency_key' => $command->idempotencyKey],
+            );
+        } catch (CardException $e) {
+            return $this->declined($e, null, $command->providerIntentId);
+        }
 
         return new PaymentIntentResultDto(
             providerKey: 'stripe',
             providerIntentId: (string) $intent->id,
             state: $this->mapIntentStatus((string) $intent->status),
             amount: new MoneyAmount((int) $intent->amount, strtoupper((string) $intent->currency)),
-            clientSecret: is_string($intent->client_secret) ? $intent->client_secret : null,
+            clientSecret: is_string($intent->client_secret ?? null) ? $intent->client_secret : null,
+            redirectUrl: $this->redirectUrl(($intent->next_action ?? null)?->toArray() ?? []),
+            rawMetadata: $this->failure($intent),
         );
     }
 
@@ -203,7 +287,11 @@ final readonly class StripePaymentAdapter implements DisputeAndChargebackHandler
             providerKey: 'stripe',
             providerReference: $command->providerReference,
             providerRefundId: (string) $refund->id,
-            state: PaymentLifecycleState::Refunded,
+            state: match ((string) $refund->status) {
+                'succeeded' => PaymentLifecycleState::Refunded,
+                'failed', 'canceled' => PaymentLifecycleState::Failed,
+                default => PaymentLifecycleState::Processing,
+            },
             refundedAmount: new MoneyAmount((int) $refund->amount, strtoupper((string) $refund->currency)),
         );
     }
@@ -248,21 +336,32 @@ final readonly class StripePaymentAdapter implements DisputeAndChargebackHandler
             $signature = $signature[0] ?? '';
         }
         $event = Webhook::constructEvent($payload->rawBody, (string) $signature, $payload->signingSecret);
+        $type = (string) $event->type;
         $object = $event->data->object;
+        $currency = is_string($object->currency ?? null) ? strtoupper($object->currency) : null;
+        $money = static fn (mixed $minor): ?MoneyAmount => $currency !== null && is_int($minor) ? new MoneyAmount($minor, $currency) : null;
+
+        // Charges and disputes name their payment intent; the ledger records intents and checkout sessions.
+        [$reference, $state, $amount] = match (true) {
+            $type === 'payment_intent.succeeded' => [$object->id ?? null, PaymentLifecycleState::Captured, $money($object->amount_received ?? null)],
+            $type === 'payment_intent.payment_failed' => [$object->id ?? null, PaymentLifecycleState::Failed, null],
+            $type === 'payment_intent.canceled' => [$object->id ?? null, PaymentLifecycleState::Cancelled, null],
+            $type === 'payment_intent.processing' => [$object->id ?? null, PaymentLifecycleState::Processing, null],
+            $type === 'payment_intent.requires_action' => [$object->id ?? null, PaymentLifecycleState::RequiresCustomerAction, null],
+            $type === 'payment_intent.amount_capturable_updated' => [$object->id ?? null, PaymentLifecycleState::Authorized, null],
+            $type === 'charge.refunded' => [$object->payment_intent ?? null, PaymentLifecycleState::Refunded, $money($object->amount_refunded ?? null)],
+            $type === 'charge.dispute.created' => [$object->payment_intent ?? null, PaymentLifecycleState::Disputed, null],
+            str_starts_with($type, 'checkout.session.') => [$object->id ?? null, null, null],
+            default => [is_string($object->payment_intent ?? null) ? $object->payment_intent : ($object->id ?? null), null, null],
+        };
 
         return new MerchantWebhookEventDto(
             providerKey: 'stripe',
             providerEventId: (string) $event->id,
-            eventType: (string) $event->type,
-            providerReference: is_string($object->id ?? null) ? $object->id : null,
-            targetState: match ((string) $event->type) {
-                'payment_intent.succeeded' => PaymentLifecycleState::Captured,
-                'payment_intent.payment_failed' => PaymentLifecycleState::Failed,
-                'payment_intent.canceled' => PaymentLifecycleState::Cancelled,
-                'charge.refunded' => PaymentLifecycleState::Refunded,
-                'charge.dispute.created' => PaymentLifecycleState::Disputed,
-                default => null,
-            },
+            eventType: $type,
+            providerReference: is_string($reference) ? $reference : null,
+            targetState: $state,
+            amount: $amount,
             payload: $event->toArray(),
         );
     }
@@ -344,6 +443,58 @@ final readonly class StripePaymentAdapter implements DisputeAndChargebackHandler
             state: $this->mapIntentStatus((string) $intent->status),
             amount: $command->amount,
         );
+    }
+
+    private function session(Session $session): HostedCheckoutSessionDto
+    {
+        $intent = $session->payment_intent ?? null;
+        $intentId = $intent instanceof PaymentIntent ? (string) $intent->id : (is_string($intent) ? $intent : null);
+        $method = $intent instanceof PaymentIntent ? ($intent->payment_method ?? null) : null;
+        $method = is_object($method) ? (string) ($method->id ?? '') : $method;
+        $customer = $session->customer ?? null;
+        $customer = is_object($customer) ? (string) ($customer->id ?? '') : $customer;
+
+        return new HostedCheckoutSessionDto(
+            providerKey: 'stripe',
+            sessionId: (string) $session->id,
+            state: match ([(string) $session->status, (string) $session->payment_status]) {
+                ['complete', 'paid'] => PaymentLifecycleState::Captured,
+                ['complete', 'unpaid'] => PaymentLifecycleState::Processing,
+                ['expired', 'unpaid'], ['expired', 'paid'], ['expired', 'no_payment_required'] => PaymentLifecycleState::Expired,
+                default => PaymentLifecycleState::RequiresCustomerAction,
+            },
+            url: is_string($session->url ?? null) ? $session->url : null,
+            providerIntentId: $intentId,
+            amount: is_int($session->amount_total ?? null) ? new MoneyAmount($session->amount_total, strtoupper((string) $session->currency)) : null,
+            customerReference: is_string($customer) && $customer !== '' ? $customer : null,
+            paymentMethodReference: is_string($method) && $method !== '' ? $method : null,
+        );
+    }
+
+    private function declined(CardException $e, ?MoneyAmount $amount, ?string $intentId = null): PaymentIntentResultDto
+    {
+        $intent = $e->getError()?->payment_intent;
+        $intent = $intent instanceof PaymentIntent ? $intent : null;
+
+        return new PaymentIntentResultDto(
+            providerKey: 'stripe',
+            providerIntentId: $intent !== null ? (string) $intent->id : ($intentId ?? ''),
+            state: PaymentLifecycleState::Failed,
+            amount: $intent !== null ? new MoneyAmount((int) $intent->amount, strtoupper((string) $intent->currency)) : ($amount ?? new MoneyAmount(0, 'USD')),
+            rawMetadata: array_filter([
+                'failure_message' => $e->getMessage(),
+                'failure_code' => $e->getStripeCode(),
+                'decline_code' => $e->getDeclineCode(),
+            ], is_string(...)),
+        );
+    }
+
+    /** @return array<string, string> */
+    private function failure(PaymentIntent $intent): array
+    {
+        $error = $intent->last_payment_error ?? null;
+
+        return $error !== null && is_string($error->message ?? null) ? ['failure_message' => $error->message] : [];
     }
 
     private function client(MerchantAccountContextDto $account): StripeClient

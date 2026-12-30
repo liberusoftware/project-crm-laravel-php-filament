@@ -12,7 +12,6 @@ use Liberu\Payment\Contracts\DTOs\ConfirmPaymentMethodSetupCommand;
 use Liberu\Payment\Contracts\DTOs\CreatePaymentIntentCommand;
 use Liberu\Payment\Contracts\DTOs\CreateTerminalPaymentCommand;
 use Liberu\Payment\Contracts\DTOs\DetachPaymentMethodCommand;
-use Liberu\Payment\Contracts\DTOs\MerchantAccountContextDto;
 use Liberu\Payment\Contracts\DTOs\MoneyAmount;
 use Liberu\Payment\Contracts\DTOs\RawWebhookPayloadDto;
 use Liberu\Payment\Contracts\DTOs\RefundPaymentCommand;
@@ -24,72 +23,12 @@ use Liberu\Payment\Stripe\StripePaymentAdapter;
 use Liberu\Payment\Stripe\StripePaymentServiceProvider;
 use Stripe\ApiRequestor;
 use Stripe\Exception\SignatureVerificationException;
-use Stripe\HttpClient\ClientInterface;
 use Stripe\HttpClient\CurlClient;
 use Tests\ModulePackageTestCase;
 
+require_once __DIR__.'/../Support/stripe.php';
+
 uses(ModulePackageTestCase::class);
-
-/**
- * Fake Stripe HTTP client that records requests and returns queued JSON responses.
- */
-function installFakeStripeHttpClient(array $responses): object
-{
-    $fake = new class($responses) implements ClientInterface
-    {
-        /** @var list<array{method: string, url: string, headers: array<int, string>, params: array<string, mixed>}> */
-        public array $requests = [];
-
-        /** @var list<array{body: array<string, mixed>, status?: int}> */
-        private array $queue;
-
-        public function __construct(array $responses)
-        {
-            $this->queue = $responses;
-        }
-
-        public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
-        {
-            $this->requests[] = [
-                'method' => strtolower((string) $method),
-                'url' => (string) $absUrl,
-                'headers' => $headers,
-                'params' => $params,
-            ];
-
-            $next = array_shift($this->queue) ?? ['body' => [], 'status' => 200];
-
-            return [
-                json_encode($next['body'], JSON_THROW_ON_ERROR),
-                $next['status'] ?? 200,
-                ['Content-Type' => 'application/json'],
-            ];
-        }
-    };
-
-    ApiRequestor::setHttpClient($fake);
-
-    return $fake;
-}
-
-function stripeAccount(array $credentials = ['secret_key' => 'sk_test_123'], bool $sandbox = true, ?string $apiVersion = null): MerchantAccountContextDto
-{
-    return new MerchantAccountContextDto(
-        tenantId: 'tenant_1',
-        providerKey: 'stripe',
-        credentials: $credentials,
-        sandbox: $sandbox,
-        apiVersion: $apiVersion,
-    );
-}
-
-function signStripePayload(string $body, string $secret, ?int $timestamp = null): string
-{
-    $ts = $timestamp ?? time();
-    $sig = hash_hmac('sha256', "{$ts}.{$body}", $secret);
-
-    return "t={$ts},v1={$sig}";
-}
 
 afterEach(function () {
     ApiRequestor::setHttpClient(CurlClient::instance());
@@ -369,15 +308,13 @@ it('begins setup, confirms setup, and detaches vaulted payment methods', functio
         ->and($fake->requests[2]['url'])->toContain('/v1/payment_methods/pm_saved_1/detach');
 });
 
-it('verifies and parses Stripe webhooks for all mapped event types and array headers', function (string $eventType, ?PaymentLifecycleState $expectedState) {
+it('verifies and parses Stripe webhooks for all mapped event types and array headers', function (string $eventType, array $object, ?string $reference, ?PaymentLifecycleState $expectedState, ?int $amount) {
     $secret = 'whsec_test_secret';
     $rawBody = json_encode([
         'id' => 'evt_123',
         'object' => 'event',
         'type' => $eventType,
-        'data' => [
-            'object' => ['id' => 'pi_999'],
-        ],
+        'data' => ['object' => $object],
     ], JSON_THROW_ON_ERROR);
 
     $adapter = new StripePaymentAdapter();
@@ -391,15 +328,26 @@ it('verifies and parses Stripe webhooks for all mapped event types and array hea
     expect($event->providerKey)->toBe('stripe')
         ->and($event->providerEventId)->toBe('evt_123')
         ->and($event->eventType)->toBe($eventType)
-        ->and($event->providerReference)->toBe('pi_999')
-        ->and($event->targetState)->toBe($expectedState);
+        ->and($event->providerReference)->toBe($reference)
+        ->and($event->targetState)->toBe($expectedState)
+        ->and($event->amount?->amountMinor)->toBe($amount);
+    if ($amount !== null) {
+        expect($event->amount->currency)->toBe('GBP');
+    }
 })->with([
-    'payment_intent.succeeded' => ['payment_intent.succeeded', PaymentLifecycleState::Captured],
-    'payment_intent.payment_failed' => ['payment_intent.payment_failed', PaymentLifecycleState::Failed],
-    'payment_intent.canceled' => ['payment_intent.canceled', PaymentLifecycleState::Cancelled],
-    'charge.refunded' => ['charge.refunded', PaymentLifecycleState::Refunded],
-    'charge.dispute.created' => ['charge.dispute.created', PaymentLifecycleState::Disputed],
-    'unmapped event' => ['customer.created', null],
+    'payment_intent.succeeded' => ['payment_intent.succeeded', ['id' => 'pi_999', 'object' => 'payment_intent', 'amount_received' => 1500, 'currency' => 'gbp'], 'pi_999', PaymentLifecycleState::Captured, 1500],
+    'payment_intent.payment_failed' => ['payment_intent.payment_failed', ['id' => 'pi_999', 'object' => 'payment_intent'], 'pi_999', PaymentLifecycleState::Failed, null],
+    'payment_intent.canceled' => ['payment_intent.canceled', ['id' => 'pi_999', 'object' => 'payment_intent'], 'pi_999', PaymentLifecycleState::Cancelled, null],
+    'payment_intent.processing' => ['payment_intent.processing', ['id' => 'pi_999', 'object' => 'payment_intent'], 'pi_999', PaymentLifecycleState::Processing, null],
+    'payment_intent.requires_action' => ['payment_intent.requires_action', ['id' => 'pi_999', 'object' => 'payment_intent'], 'pi_999', PaymentLifecycleState::RequiresCustomerAction, null],
+    'payment_intent.amount_capturable_updated' => ['payment_intent.amount_capturable_updated', ['id' => 'pi_999', 'object' => 'payment_intent'], 'pi_999', PaymentLifecycleState::Authorized, null],
+    'charge.refunded names the intent and the total refunded' => ['charge.refunded', ['id' => 'ch_1', 'object' => 'charge', 'payment_intent' => 'pi_999', 'amount_refunded' => 400, 'currency' => 'gbp'], 'pi_999', PaymentLifecycleState::Refunded, 400],
+    'charge.dispute.created names the intent' => ['charge.dispute.created', ['id' => 'dp_1', 'object' => 'dispute', 'payment_intent' => 'pi_999'], 'pi_999', PaymentLifecycleState::Disputed, null],
+    'checkout.session.completed names the session' => ['checkout.session.completed', ['id' => 'cs_1', 'object' => 'checkout.session', 'payment_intent' => 'pi_999'], 'cs_1', null, null],
+    'checkout.session.expired names the session' => ['checkout.session.expired', ['id' => 'cs_1', 'object' => 'checkout.session'], 'cs_1', null, null],
+    'another charge event names the intent' => ['charge.succeeded', ['id' => 'ch_1', 'object' => 'charge', 'payment_intent' => 'pi_999'], 'pi_999', null, null],
+    'unmapped event' => ['customer.created', ['id' => 'cus_1', 'object' => 'customer'], 'cus_1', null, null],
+    'event with no amount currency' => ['payment_intent.succeeded', ['id' => 'pi_999', 'object' => 'payment_intent', 'amount_received' => 1500], 'pi_999', PaymentLifecycleState::Captured, null],
 ]);
 
 it('rejects Stripe webhooks with invalid signatures', function () {

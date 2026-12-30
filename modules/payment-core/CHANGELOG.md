@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0
+- Gateway configuration: `GatewayConfigurationRepository` stores each gateway's enabled flag, test or live mode, per-mode credentials (encrypted) and payment methods. `config('payment-core.gateways.<provider>')` overrides stored values, and `masked()` never returns more than a credential's last four characters.
+- Availability: `GatewayAvailability` offers a gateway only when its module booted, it is enabled, every required credential for the current mode is present, and the adapter performs the operation (payment, hosted checkout or off-session) for the currency and method.
+- `MerchantAccountResolver` builds the merchant account from that configuration, and `GatewayConnectionTester` records each connection test with credentials redacted from the message.
+- Ledger: `PaymentService` records every charge, hosted checkout and refund in `payment_core_intents`. An idempotency key reaches the provider once it has answered; a call that got no answer stays in `draft`, and a retry asks again with the same key. `PaymentStateMachine` stops late or replayed events from moving a payment backwards.
+- Webhooks: `POST /payments/webhooks/{provider}` verifies the signature with the configured secret and refuses every webhook (503) while none is set. Each event is recorded once in `payment_core_webhook_inbox`; a failed one is processed again when the provider redelivers it.
+- Events: `PaymentSucceeded`, `PaymentFailed`, `PaymentRequiresAction`, `PaymentRefunded`, `PaymentStateChanged` and `ProviderWebhookReceived`, all dispatched after the database transaction commits.
+- Requires `payment-contracts` ^1.2.
+
 ## 2.0.0
 - Breaking: the service provider is no longer registered through Laravel package discovery. Hosts register it through the module manager from `module.json`, or explicitly.
 - The manifest, composer description and README no longer claim idempotency, webhook processing or settlement reconciliation, which are not implemented.

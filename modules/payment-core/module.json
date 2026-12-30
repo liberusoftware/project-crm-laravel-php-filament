@@ -2,15 +2,15 @@
   "$schema": "https://schemas.liberu.dev/module/v1.json",
   "name": "payment-core",
   "display_name": "Payment Core",
-  "description": "Provider-neutral gateway registry and capability-checked orchestration across registered payment adapters.",
-  "version": "2.0.0",
+  "description": "Provider-neutral payment processing: gateway configuration and availability, an idempotent payment ledger, and verified webhook processing across registered payment adapters.",
+  "version": "2.1.0",
   "category": "capability",
   "provider": "Liberu\\Payment\\Core\\PaymentCoreServiceProvider",
   "requires": {
     "php": "^8.5",
     "laravel": "^13.0",
     "packages": {
-      "liberusoftware/payment-contracts": "^1.1"
+      "liberusoftware/payment-contracts": "^1.2"
     }
   },
   "capabilities": [
@@ -20,6 +20,11 @@
   "features": [
     "Gateway registry",
     "Capability-checked payment orchestration",
-    "Payment intent and webhook inbox tables, not yet used"
+    "Encrypted platform gateway configuration with environment overrides",
+    "Gateway availability from module activation, configuration and capability",
+    "Idempotent payment ledger with lifecycle state machine",
+    "Hosted checkout",
+    "Verified, deduplicated webhook processing",
+    "Payment events for applications"
   ]
 }

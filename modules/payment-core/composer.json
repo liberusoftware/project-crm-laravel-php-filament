@@ -1,7 +1,7 @@
 {
   "name": "liberusoftware/payment-core",
-  "description": "Provider-neutral gateway registry and capability-checked orchestration across registered payment adapters.",
-  "version": "2.0.0",
+  "description": "Provider-neutral payment processing: gateway configuration and availability, an idempotent payment ledger, and verified webhook processing across registered payment adapters.",
+  "version": "2.1.0",
   "type": "liberu-module",
   "license": "MIT",
   "require": {
@@ -9,7 +9,7 @@
     "illuminate/database": "^13.0",
     "illuminate/events": "^13.0",
     "illuminate/support": "^13.0",
-    "liberusoftware/payment-contracts": "^1.1"
+    "liberusoftware/payment-contracts": "^1.2"
   },
   "autoload": {
     "psr-4": {
