@@ -14,6 +14,7 @@ use Liberu\Payment\Contracts\Enums\PaymentLifecycleState;
  * @property int $id
  * @property string $tenant_id
  * @property string $provider_key
+ * @property string|null $mode
  * @property string $provider_intent_id
  * @property string|null $provider_checkout_id
  * @property string $idempotency_key

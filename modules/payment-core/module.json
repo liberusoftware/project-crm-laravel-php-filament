@@ -3,7 +3,7 @@
   "name": "payment-core",
   "display_name": "Payment Core",
   "description": "Provider-neutral payment processing: gateway configuration and availability, an idempotent payment ledger, and verified webhook processing across registered payment adapters.",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "category": "capability",
   "provider": "Liberu\\Payment\\Core\\PaymentCoreServiceProvider",
   "requires": {

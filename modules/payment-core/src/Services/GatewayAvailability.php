@@ -9,6 +9,7 @@ use Liberu\Payment\Contracts\Contracts\HostedCheckoutContract;
 use Liberu\Payment\Contracts\Contracts\PaymentGatewayAdapterContract;
 use Liberu\Payment\Contracts\Contracts\PaymentGatewayRegistryContract;
 use Liberu\Payment\Contracts\Contracts\PaymentIntentServiceContract;
+use Liberu\Payment\Core\Enums\GatewayMode;
 use Liberu\Payment\Core\Support\GatewayStatus;
 
 /**
@@ -39,15 +40,7 @@ final class GatewayAvailability
         $descriptor = $adapter->descriptor();
         $settings = $this->configuration->settings($adapter->providerKey());
         $configurable = $adapter instanceof ConfigurableGatewayContract;
-        $credentials = $settings->credentialsFor();
-        $missing = [];
-        if ($configurable) {
-            foreach ($adapter->credentialFields() as $field) {
-                if ($field->required && blank($credentials[$field->key] ?? null)) {
-                    $missing[] = $field->key;
-                }
-            }
-        }
+        $missing = $this->missingCredentials($adapter->providerKey(), $settings->mode) ?? [];
         $methods = $settings->paymentMethods === null
             ? $descriptor->supportedMethods
             : array_values(array_intersect($descriptor->supportedMethods, $settings->paymentMethods));
@@ -62,6 +55,33 @@ final class GatewayAvailability
             missingCredentials: $missing,
             paymentMethods: $methods,
         );
+    }
+
+    /**
+     * The required credentials not set for a mode, or null when the gateway is not installed.
+     *
+     * @return list<string>|null
+     */
+    public function missingCredentials(string $providerKey, GatewayMode $mode): ?array
+    {
+        if (! $this->registry->has($providerKey)) {
+            return null;
+        }
+
+        $adapter = $this->registry->resolve($providerKey);
+        if (! $adapter instanceof ConfigurableGatewayContract) {
+            return [];
+        }
+
+        $credentials = $this->configuration->settings($adapter->providerKey())->credentialsFor($mode);
+        $missing = [];
+        foreach ($adapter->credentialFields() as $field) {
+            if ($field->required && blank($credentials[$field->key] ?? null)) {
+                $missing[] = $field->key;
+            }
+        }
+
+        return $missing;
     }
 
     /** @return list<GatewayStatus> every installed gateway, available or not */

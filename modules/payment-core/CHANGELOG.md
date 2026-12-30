@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1
+- Fixed: once an administrator disabled a gateway, its refunds and hosted checkout completions failed, and so did the webhooks for payments it had already taken. Disabling a gateway now stops only new payments.
+- Fixed: after a switch between test and live mode, a payment was refunded, or re-read, with the other mode's credentials. Each payment now records its mode (new `mode` column), and its refunds and completion use that mode's credentials. A charge that got no answer is retried in the mode it was first sent in.
+- `MerchantAccountResolver::forPayment()` and `GatewayAvailability::missingCredentials()`.
+
 ## 2.1.0
 - Gateway configuration: `GatewayConfigurationRepository` stores each gateway's enabled flag, test or live mode, per-mode credentials (encrypted) and payment methods. `config('payment-core.gateways.<provider>')` overrides stored values, and `masked()` never returns more than a credential's last four characters.
 - Availability: `GatewayAvailability` offers a gateway only when its module booted, it is enabled, every required credential for the current mode is present, and the adapter performs the operation (payment, hosted checkout or off-session) for the currency and method.

@@ -12,10 +12,12 @@ use Liberu\Payment\Contracts\Contracts\HostedCheckoutContract;
 use Liberu\Payment\Contracts\Contracts\PaymentGatewayRegistryContract;
 use Liberu\Payment\Contracts\DTOs\CreateHostedCheckoutCommand;
 use Liberu\Payment\Contracts\DTOs\CreatePaymentIntentCommand;
+use Liberu\Payment\Contracts\DTOs\MerchantAccountContextDto;
 use Liberu\Payment\Contracts\DTOs\MerchantWebhookEventDto;
 use Liberu\Payment\Contracts\DTOs\MoneyAmount;
 use Liberu\Payment\Contracts\DTOs\RefundPaymentCommand;
 use Liberu\Payment\Contracts\Enums\PaymentLifecycleState as S;
+use Liberu\Payment\Core\Enums\GatewayMode;
 use Liberu\Payment\Core\Events\PaymentFailed;
 use Liberu\Payment\Core\Events\PaymentRefunded;
 use Liberu\Payment\Core\Events\PaymentRequiresAction;
@@ -52,6 +54,7 @@ final class PaymentService
         $account = $this->accounts->account($request->providerKey);
         $payment = $existing ?? $this->claim($request->idempotencyKey, $account->tenantId, [
             'provider_key' => $account->providerKey,
+            'mode' => $this->mode($account),
             'amount_minor' => $request->amount->amountMinor,
             'currency' => $request->amount->currency,
             'payable_type' => $request->payableType,
@@ -63,6 +66,8 @@ final class PaymentService
         if (! $payment->awaitingProvider()) {
             return $payment;
         }
+        // A retry asks again in the mode the key was first sent in.
+        $account = $this->accounts->forPayment($payment);
 
         try {
             $result = $this->orchestrator->createIntent(new CreatePaymentIntentCommand(
@@ -106,6 +111,7 @@ final class PaymentService
 
         $payment = $existing ?? $this->claim($request->idempotencyKey, $account->tenantId, [
             'provider_key' => $account->providerKey,
+            'mode' => $this->mode($account),
             'amount_minor' => $request->amount->amountMinor,
             'currency' => $request->amount->currency,
             'payable_type' => $request->payableType,
@@ -116,6 +122,7 @@ final class PaymentService
         if (! $payment->awaitingProvider()) {
             return $payment;
         }
+        $account = $this->accounts->forPayment($payment);
 
         try {
             $session = $adapter->createCheckoutSession(new CreateHostedCheckoutCommand(
@@ -154,7 +161,7 @@ final class PaymentService
             return $payment;
         }
 
-        $session = $adapter->retrieveCheckoutSession($this->accounts->account($payment->provider_key, $payment->tenant_id), $payment->provider_checkout_id);
+        $session = $adapter->retrieveCheckoutSession($this->accounts->forPayment($payment), $payment->provider_checkout_id);
 
         $payment->forceFill(array_filter([
             'provider_intent_id' => $session->providerIntentId,
@@ -182,7 +189,7 @@ final class PaymentService
         }
 
         $result = $this->orchestrator->refund(new RefundPaymentCommand(
-            account: $this->accounts->account($payment->provider_key, $payment->tenant_id),
+            account: $this->accounts->forPayment($payment),
             providerReference: $payment->provider_intent_id,
             amount: $amount,
             idempotencyKey: $idempotencyKey,
@@ -321,6 +328,11 @@ final class PaymentService
             // A concurrent request claimed the key first.
             return Payment::query()->where('idempotency_key', $idempotencyKey)->firstOrFail();
         }
+    }
+
+    private function mode(MerchantAccountContextDto $account): string
+    {
+        return ($account->sandbox ? GatewayMode::Test : GatewayMode::Live)->value;
     }
 
     private function message(Throwable $e): string
