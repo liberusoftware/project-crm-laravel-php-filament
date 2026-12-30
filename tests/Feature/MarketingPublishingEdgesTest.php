@@ -22,12 +22,12 @@ beforeEach(function () {
 });
 
 it('offers owned supported destinations and keeps draft planning channels separate', function () {
-    Http::fake(['*/accounts*' => Http::response(['data' => ['accounts' => [
-        ['_id' => 'page', 'platform' => 'facebook', 'displayName' => 'Our Page'],
-        ['_id' => 'person', 'platform' => 'linkedin', 'username' => 'Our Person'],
-        ['_id' => 'unnamed', 'platform' => 'twitter'],
-        ['_id' => 'unsupported', 'platform' => 'unknown'], ['platform' => 'facebook'], 'invalid',
-    ]]])]);
+    Http::fake(['*/accounts*' => Http::response(['data' => [
+        ['id' => 'page', 'platform' => 'facebook', 'displayName' => 'Our Page'],
+        ['id' => 'person', 'platform' => 'linkedin', 'username' => 'Our Person'],
+        ['id' => 'unnamed', 'platform' => 'twitter'],
+        ['id' => 'unsupported', 'platform' => 'unknown'], ['platform' => 'facebook'], 'invalid',
+    ]])]);
     $options = app(PostTargets::class)->options($this->team);
     expect($options['Connected accounts'])->toBe([
         'facebook::page' => 'Facebook — Our Page', 'linkedin::person' => 'Linkedin — Our Person', 'twitter::unnamed' => 'Twitter — unnamed',
@@ -43,7 +43,7 @@ it('retains draft planning when connected-account discovery fails', function () 
 });
 
 it('treats malformed provider account collections as empty', function () {
-    Http::fake(['*/accounts*' => Http::response(['accounts' => 'invalid'])]);
+    Http::fake(['*/accounts*' => Http::response(['data' => 'invalid'])]);
     expect(app(PostTargets::class)->options($this->team)['Connected accounts'])->toBe([]);
 });
 
@@ -75,14 +75,14 @@ it('does not publish unapproved or future scheduled content', function () {
 });
 
 it('keeps a provider submission with no returned identifier in an uncertain state', function () {
-    Http::fake(['*/accounts*' => Http::response(['accounts' => [['_id' => 'own-account', 'platform' => 'twitter']]]), '*/posts' => Http::response(['post' => ['status' => 'published']], 201)]);
+    Http::fake(['*/accounts*' => Http::response(['data' => [['id' => 'own-account', 'platform' => 'twitter']]]), '*/posts' => Http::response(['status' => 'published'], 201)]);
     $post = SocialMediaPost::factory()->create(['team_id' => $this->team->id, 'platforms' => ['twitter'], 'status' => 'scheduled', 'approved_at' => now(), 'scheduled_at' => now()->subMinute()]);
     app(PostPublisher::class)->publish($post);
     expect($post->fresh()->status)->toBe('publishing_unknown')->and($post->fresh()->last_error)->toContain('identifier');
 });
 
 it('refreshes terminal provider status only for the owning workspace', function (string $status) {
-    Http::fake(['*/posts/remote-post' => Http::response(['post' => ['profileId' => 'own-profile', 'status' => $status]])]);
+    Http::fake(['*/posts/remote-post' => Http::response(['profileId' => 'own-profile', 'status' => $status])]);
     $post = SocialMediaPost::factory()->create(['team_id' => $this->team->id, 'status' => 'publishing_unknown', 'platform_post_ids' => ['zernio' => 'remote-post']]);
     app(PostPublisher::class)->refreshStatus($post);
     expect($post->fresh()->status)->toBe($status);
@@ -93,8 +93,26 @@ it('refreshes terminal provider status only for the owning workspace', function 
     }
 })->with(['published', 'failed', 'cancelled']);
 
+it('asks for reconciliation when only some channels were published', function () {
+    Http::fake(['*/posts/remote-post' => Http::response(['profileId' => 'own-profile', 'status' => 'partial'])]);
+    $post = SocialMediaPost::factory()->create(['team_id' => $this->team->id, 'status' => 'publishing', 'platform_post_ids' => ['zernio' => 'remote-post']]);
+    app(PostPublisher::class)->refreshStatus($post);
+    expect($post->fresh()->status)->toBe('publishing_unknown')->and($post->fresh()->last_error)->toContain('some channels');
+});
+
+it('stores the summed metrics of every channel and keeps the stored ones until a sync', function (string $syncStatus, int $likes) {
+    Http::fake(['*/metrics/posts*' => Http::response(['data' => [
+        ['profileId' => 'own-profile', 'syncStatus' => $syncStatus, 'metrics' => ['likes' => 3, 'reach' => 10]],
+        ['profileId' => 'own-profile', 'syncStatus' => $syncStatus, 'metrics' => ['likes' => 4, 'reach' => null]],
+    ]])]);
+    $post = SocialMediaPost::factory()->create(['team_id' => $this->team->id, 'status' => 'published', 'likes' => 1, 'platform_post_ids' => ['zernio' => 'remote-post']]);
+    SocialMediaPost::query()->whereKey($post->id)->update(['updated_at' => now()->subHours(2)]);
+    $this->artisan('social-media:update-analytics')->assertSuccessful();
+    expect((int) $post->fresh()->likes)->toBe($likes);
+})->with([['synced', 7], ['pending', 1]]);
+
 it('rejects a status response for another workspace without changing local delivery state', function () {
-    Http::fake(['*/posts/remote-post' => Http::response(['post' => ['profileId' => 'foreign-profile', 'status' => 'published']])]);
+    Http::fake(['*/posts/remote-post' => Http::response(['profileId' => 'foreign-profile', 'status' => 'published'])]);
     $post = SocialMediaPost::factory()->create(['team_id' => $this->team->id, 'status' => 'publishing', 'platform_post_ids' => ['zernio' => 'remote-post']]);
     expect(fn () => app(PostPublisher::class)->refreshStatus($post))->toThrow(RuntimeException::class);
     expect($post->fresh()->status)->toBe('publishing');

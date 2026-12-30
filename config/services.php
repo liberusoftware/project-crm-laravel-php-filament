@@ -106,7 +106,7 @@ return [
     ],
 
     'zernio' => [
-        'base_url' => env('ZERNIO_BASE_URL', 'https://zernio.com/api/v1'),
+        'base_url' => env('ZERNIO_BASE_URL', 'https://api.zernio.com/v2'),
         'api_key' => env('ZERNIO_API_KEY'),
         'timeout' => (int) env('ZERNIO_TIMEOUT', 30),
         'retries' => (int) env('ZERNIO_RETRIES', 2),

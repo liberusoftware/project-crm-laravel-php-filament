@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Use version 2 of the Zernio API for publishing, account connections, analytics, the inbox and campaigns. Installs that still set `ZERNIO_BASE_URL=https://zernio.com/api/v1` move to v2 without a change; set it to `https://api.zernio.com/v2` when convenient. API keys, connected accounts, stored posts, conversations and campaigns keep working.
+- Add the post link to the text of posts published through Zernio. It was not sent to the networks before, and it counts toward the text limit of each network.
+- Campaign operations of the marketing API return the v2 answers of Zernio: analytics rows are in `data`, and archiving returns an empty array. `campaignId` of a new campaign is still the identifier of the ad network.
+- Mark posts that Zernio published on some channels only as **Needs reconciliation**.
+
 ## 12.1.0 — 2026-11-05
 
 - Add speech and keypad routing to sales, support, and human reception agents; retain assistant replies and provide an AI connection-failure fallback.

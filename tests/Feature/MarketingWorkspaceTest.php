@@ -110,8 +110,8 @@ final class MarketingWorkspaceTest extends TestCase
         $user->currentTeam->forceFill(['zernio_profile_id' => 'profile-own'])->save();
         config(['services.zernio.mode' => 'zernio', 'services.zernio.api_key' => 'platform-key']);
         Http::fake([
-            '*/accounts*' => Http::response(['accounts' => [['_id' => 'own-account', 'platform' => 'twitter']]]),
-            '*/posts' => Http::response(['post' => ['_id' => 'remote-post', 'status' => 'published']], 201),
+            '*/accounts*' => Http::response(['data' => [['id' => 'own-account', 'platform' => 'twitter']]]),
+            '*/posts' => Http::response(['id' => 'remote-post', 'status' => 'published'], 201),
         ]);
         $post = SocialMediaPost::factory()->create(['team_id' => $user->currentTeam->id, 'platforms' => ['twitter'], 'status' => 'scheduled', 'approved_at' => now(), 'scheduled_at' => now()->subMinute()]);
         $publisher = app(PostPublisher::class);
@@ -129,7 +129,7 @@ final class MarketingWorkspaceTest extends TestCase
         config(['services.zernio.mode' => 'zernio', 'services.zernio.api_key' => 'platform-key']);
         $attempts = 0;
         Http::fake([
-            '*/accounts*' => Http::response(['accounts' => [['_id' => 'own-account', 'platform' => 'twitter']]]),
+            '*/accounts*' => Http::response(['data' => [['id' => 'own-account', 'platform' => 'twitter']]]),
             '*/posts' => function () use (&$attempts) {
                 $attempts++;
                 throw new ConnectionException('Timeout');
@@ -237,7 +237,7 @@ final class MarketingWorkspaceTest extends TestCase
         Livewire::test(MarketingConnections::class)->assertOk()->assertSee('No accounts connected yet.');
     }
 
-    public function test_zernio_campaign_update_uses_scoped_ownership_put_and_whole_unit_budget(): void
+    public function test_zernio_campaign_update_uses_scoped_ownership_and_whole_unit_budget(): void
     {
         $user = $this->owner();
         $user->currentTeam->forceFill(['zernio_profile_id' => 'own-profile'])->save();
@@ -245,12 +245,12 @@ final class MarketingWorkspaceTest extends TestCase
         $account = AdvertisingAccount::factory()->create(['team_id' => $user->currentTeam->id, 'platform' => 'facebook', 'account_id' => 'act_123', 'metadata' => ['zernio_account_id' => 'own-connection']]);
         $campaign = Campaign::factory()->create(['team_id' => $user->currentTeam->id, 'advertising_account_id' => $account->id, 'external_id' => 'own-campaign', 'budget' => 12.34, 'budget_type' => 'daily']);
         Http::fake([
-            '*/accounts*' => Http::response(['accounts' => [['_id' => 'own-connection', 'platform' => 'facebook']]]),
-            '*/ads/campaigns?*' => Http::response(['campaigns' => [['platformCampaignId' => 'own-campaign']]]),
-            '*/ads/campaigns/own-campaign' => Http::response(['updated' => true]),
+            '*/accounts*' => Http::response(['data' => [['id' => 'own-connection', 'platform' => 'facebook']]]),
+            '*/ad-accounts/act_123/campaigns?*' => Http::response(['data' => [['platformCampaignId' => 'own-campaign']]]),
+            '*/campaigns/own-campaign' => Http::response(['platformCampaignId' => 'own-campaign']),
         ]);
         app(AdvertisingManager::class)->execute($user, $user->currentTeam, $campaign, 'update');
-        Http::assertSent(fn ($request) => $request->method() === 'PUT' && $request['budget']['amount'] === 12.34 && $request['budget']['type'] === 'daily');
+        Http::assertSent(fn ($request) => $request->method() === 'PATCH' && $request->data() === ['name' => $campaign->name, 'budget' => ['amount' => 12.34, 'type' => 'daily']]);
         Http::assertSent(fn ($request) => $request->method() === 'GET' && str_contains($request->url(), 'profileId=own-profile') && str_contains($request->url(), 'campaignId=own-campaign'));
     }
 
@@ -276,8 +276,8 @@ final class MarketingWorkspaceTest extends TestCase
         $user = $this->owner();
         $user->currentTeam->forceFill(['zernio_profile_id' => 'own-profile'])->save();
         config(['services.zernio.mode' => 'zernio', 'services.zernio.api_key' => 'platform-key']);
-        Http::fake(['*/accounts*' => Http::response(['accounts' => [
-            ['_id' => 'page-one', 'platform' => 'facebook'], ['_id' => 'page-two', 'platform' => 'facebook'],
+        Http::fake(['*/accounts*' => Http::response(['data' => [
+            ['id' => 'page-one', 'platform' => 'facebook'], ['id' => 'page-two', 'platform' => 'facebook'],
         ]])]);
         $this->postJson('/api/v1/marketing/posts', ['content' => 'For the second Page', 'platforms' => [['platform' => 'facebook', 'account_id' => 'page-two']]])
             ->assertCreated()->assertJsonPath('platforms.0.account_id', 'page-two');

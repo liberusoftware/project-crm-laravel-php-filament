@@ -36,11 +36,11 @@ final class PostPublisher
             Validator::make(array_replace($post->getAttributes(), ['platforms' => $post->platforms]), ['content' => ['required', 'string'], 'platforms' => ['required', 'array', 'min:1']])->validate();
             if ($provider === 'zernio') {
                 $result = $this->zernio->publish($post->refresh(), $post->platforms);
-                $id = data_get($result, 'post._id', data_get($result, 'post.id'));
+                $id = $result['id'] ?? null;
                 if (! is_string($id) || $id === '') {
                     throw new RuntimeException('Zernio did not return a post identifier. Reconcile the request before retrying.');
                 }
-                $status = data_get($result, 'post.status');
+                $status = $result['status'] ?? null;
                 $post->update(['platform_post_ids' => ['zernio' => $id], 'status' => $status === 'published' ? 'published' : 'publishing']);
             } else {
                 $ids = $post->platform_post_ids ?? [];
@@ -69,13 +69,15 @@ final class PostPublisher
         }
         $team = Team::query()->findOrFail($post->getAttribute('team_id'));
         $result = app(ZernioClient::class)->getPost($id);
-        $profile = data_get($result, 'post.profileId');
+        $profile = $result['profileId'] ?? null;
         if ($profile !== null && $profile !== $team->getAttribute('zernio_profile_id')) {
             throw new RuntimeException('The provider post does not belong to this workspace.');
         }
-        $status = data_get($result, 'post.status');
+        $status = $result['status'] ?? null;
         if (in_array($status, ['published', 'failed', 'cancelled'], true)) {
             $post->update(['status' => $status, 'last_error' => $status === 'failed' ? 'The provider reported a publication failure. Review the provider record before retrying.' : null]);
+        } elseif ($status === 'partial') {
+            $post->update(['status' => 'publishing_unknown', 'last_error' => 'The provider published this post on some channels and failed on others. Review the provider record before reconciling.']);
         }
     }
 }

@@ -8,8 +8,10 @@ use Liberu\CRM\Advertising\Models\Campaign;
 use Liberu\Foundation\Organizations\Models\Team;
 use App\Models\User;
 use Liberu\CRM\ChannelGateway\Services\Zernio\ZernioClient;
+use Liberu\CRM\ChannelGateway\Services\Zernio\ZernioException;
 use Liberu\CRM\ChannelGateway\Services\Zernio\ZernioTenantService;
 use Liberu\Foundation\Organizations\Support\AccessContext;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -84,30 +86,59 @@ final class AdvertisingManager
         $account = $campaign->advertisingAccount;
         $platform = self::platformKey($account->platform);
         $connectionId = data_get($account->metadata, 'zernio_account_id');
-        $accounts = $this->tenants->accounts($team);
-        $owned = collect(data_get($accounts, 'accounts', data_get($accounts, 'data.accounts', [])))->contains(fn ($row) => ($row['_id'] ?? null) === $connectionId);
-        abort_unless($owned && is_string($connectionId), 403, 'Connect this advertising account through the workspace Zernio profile.');
-        $profileId = $this->tenants->ensureProfile($team);
+        $connections = collect($this->tenants->accounts($team))->keyBy('id');
+        abort_unless(is_string($connectionId) && $connections->has($connectionId), 403, 'Connect this advertising account through the workspace Zernio profile.');
         if ($operation !== 'create') {
-            $remote = $this->zernio->listCampaigns(['profileId' => $profileId, 'accountId' => $connectionId, 'adAccountId' => $account->account_id, 'campaignId' => $campaign->external_id, 'limit' => 100]);
-            $campaigns = data_get($remote, 'campaigns', data_get($remote, 'data.campaigns', []));
-            abort_unless(collect($campaigns)->contains(fn ($row) => (string) ($row['platformCampaignId'] ?? $row['campaignId'] ?? '') === (string) $campaign->external_id), 403, 'The remote campaign does not belong to this workspace account.');
+            $remote = $this->zernio->listCampaigns($account->account_id, ['profileId' => $this->tenants->ensureProfile($team), 'accountId' => $connectionId, 'campaignId' => $campaign->external_id, 'limit' => 100]);
+            abort_unless(collect($remote['data'] ?? [])->contains(fn ($row) => (string) ($row['platformCampaignId'] ?? '') === (string) $campaign->external_id), 403, 'The remote campaign does not belong to this workspace account.');
         }
-        $scope = ['platform' => $platform, 'accountId' => $connectionId];
 
         return match ($operation) {
-            'create' => $this->zernio->createCampaign([
-                'accountId' => $connectionId, 'adAccountId' => $account->account_id, 'name' => $campaign->name,
+            'create' => $this->createThroughZernio($connections, $connectionId, $account->account_id, [
+                'name' => $campaign->name,
                 'goal' => match ($campaign->objective) {
                     'awareness' => 'awareness', 'conversion' => 'conversions', default => 'traffic'
                 },
                 ...($platform === 'linkedin' ? [] : ['budgetAmount' => (float) $campaign->budget, 'budgetType' => $campaign->budget_type]), 'status' => 'PAUSED',
             ], 'crm-campaign-'.$team->getKey().'-'.$campaign->getKey()),
-            'update' => $this->zernio->updateCampaign($campaign->external_id, $scope + (in_array($platform, ['facebook', 'instagram', 'reddit'], true) ? ['name' => $campaign->name] : []) + ['budget' => ['amount' => (float) $campaign->budget, 'type' => $campaign->budget_type]]),
-            'activate', 'pause' => $this->zernio->campaignStatus($campaign->external_id, $scope + ['status' => $operation === 'activate' ? 'active' : 'paused']),
-            'archive' => $this->zernio->deleteCampaign($campaign->external_id, $scope),
-            'analytics' => $this->zernio->getCampaignAnalytics($campaign->external_id, ['profileId' => $profileId, 'accountId' => $connectionId]),
+            'update' => $this->zernio->updateCampaign($campaign->external_id, (in_array($platform, ['facebook', 'instagram', 'reddit'], true) ? ['name' => $campaign->name] : []) + ['budget' => ['amount' => (float) $campaign->budget, 'type' => $campaign->budget_type]]),
+            'activate', 'pause' => $this->zernio->updateCampaign($campaign->external_id, ['status' => $operation === 'activate' ? 'active' : 'paused']),
+            'archive' => $this->zernio->deleteCampaign($campaign->external_id),
+            'analytics' => $this->zernio->getCampaignAnalytics($campaign->external_id),
         };
+    }
+
+    /** @param Collection<string, array<string, mixed>> $connections */
+    private function createThroughZernio(Collection $connections, string $connectionId, string $adAccountId, array $payload, string $idempotencyKey): array
+    {
+        $connectionId = $this->connectionWithMetaAccess($connections, $connectionId);
+        try {
+            $result = $this->zernio->createCampaign($adAccountId, $connectionId, $payload, $idempotencyKey);
+        } catch (ZernioException $exception) {
+            $reaching = $connections->only($exception->acceptedConnections)->sortBy('needsReconnection')->keys()->first();
+            if ($reaching === null) {
+                throw $exception;
+            }
+            $result = $this->zernio->createCampaign($adAccountId, $reaching, $payload, $idempotencyKey);
+        }
+
+        return ['campaignId' => $result['platformCampaignId'] ?? null] + $result;
+    }
+
+    /** @param Collection<string, array<string, mixed>> $connections */
+    private function connectionWithMetaAccess(Collection $connections, string $connectionId): string
+    {
+        $platform = $connections[$connectionId]['platform'] ?? null;
+        $active = $connections->where('isActive', true);
+        $hasAdsConnection = $active->where('platform', 'metaads')->where('managedByZernio', '!==', true)->isNotEmpty();
+        if ($hasAdsConnection || ! in_array($platform, ['facebook', 'instagram'], true)) {
+            return $connectionId;
+        }
+
+        $facebookId = $platform === 'facebook' ? $connectionId : ($active->firstWhere('platform', 'facebook')['id'] ?? $connectionId);
+        $this->zernio->listConnectionAdAccounts($facebookId);
+
+        return $facebookId;
     }
 
     private function throughMeta(Campaign $campaign, string $operation): array

@@ -4,7 +4,10 @@ namespace Tests\Unit;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Http;
 use Liberu\CRM\ChannelGateway\Services\Social\FacebookMessengerService;
+use Liberu\CRM\ChannelGateway\Services\Zernio\ZernioClient;
+use Liberu\CRM\ChannelGateway\Services\Zernio\ZernioTenantService;
 use Liberu\CRM\EmailProductivity\Services\GmailService;
 use Liberu\CRM\EmailProductivity\Services\ImapService;
 use Liberu\CRM\EmailProductivity\Services\OutlookService;
@@ -13,7 +16,9 @@ use Liberu\CRM\MobileMessaging\Services\WhatsAppBusinessService;
 use Liberu\CRM\ServiceAgent\Events\MessageReplySent;
 use Liberu\CRM\ServiceAgent\Events\NewMessageReceived;
 use Liberu\CRM\ServiceAgent\Services\UnifiedHelpDeskService;
+use Liberu\CRM\UnifiedConversations\Models\Conversation;
 use Liberu\Foundation\Integrations\Models\OAuthConfiguration;
+use Liberu\Foundation\Organizations\Models\Team;
 use Mockery;
 use ReflectionMethod;
 use Tests\TestCase;
@@ -140,5 +145,31 @@ class UnifiedHelpDeskServiceTest extends TestCase
         $priority = $method->invoke($this->unifiedHelpDeskService, []);
 
         $this->assertEquals('normal', $priority);
+    }
+
+    public function test_zernio_conversations_keep_the_thread_ids_already_stored(): void
+    {
+        config()->set('services.zernio.api_key', 'test-key');
+        $team = Team::factory()->create(['zernio_profile_id' => 'team-profile']);
+        Http::fake(['https://api.zernio.com/v2/conversations*' => Http::response(['data' => [
+            ['id' => 'zernio-1', 'platformConversationId' => 'thread-1', 'accountId' => 'account-1', 'platform' => 'instagram', 'lastMessage' => 'Hi', 'updatedTime' => '2026-12-01T10:00:00Z'],
+            ['id' => 'zernio-2', 'platformConversationId' => 'thread-2', 'accountId' => 'account-2', 'platform' => 'whatsapp', 'lastMessage' => 'Hello', 'updatedTime' => '2026-12-01T09:00:00Z'],
+        ]])]);
+
+        $service = new UnifiedHelpDeskService(
+            $this->whatsAppService,
+            $this->facebookService,
+            $this->gmailService,
+            $this->outlookService,
+            $this->imapService,
+            $this->pop3Service,
+            $this->app->make(ZernioClient::class),
+            $this->app->make(ZernioTenantService::class),
+        );
+        $messages = $service->getAllMessages(null, false, $team);
+
+        $this->assertSame(['thread-1', 'zernio-2'], $messages->pluck('id')->all());
+        $this->assertSame(['thread-1', 'zernio-2'], Conversation::query()->where('team_id', $team->id)->orderBy('id')->pluck('external_id')->all());
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), 'profileId=team-profile') && str_contains($request->url(), 'sort=last-message-desc'));
     }
 }

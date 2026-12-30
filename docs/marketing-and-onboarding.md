@@ -28,7 +28,7 @@ For Zernio posts, choose explicit connected accounts in the composer. Channel-on
 
 Approve content and then use **Schedule post**. When review is enabled, scheduling requires a workspace manager's approval. Content, media, links, or target changes invalidate approval. AI never publishes a post or activates a paid campaign.
 
-The scheduler claims each due post atomically. Successful per-platform delivery IDs are retained. Zernio responses remain **Publishing** until publication is confirmed, and the scheduler polls known remote posts for terminal status. Timeouts and uncertain failures become **Needs reconciliation**. They do not trigger automatic retries or a switch to another provider. Workspace managers can record a verified delivery resolution, including provider evidence, through **Reconcile delivery**.
+The scheduler claims each due post atomically. Successful per-platform delivery IDs are retained. Zernio responses remain **Publishing** until publication is confirmed, and the scheduler polls known remote posts for terminal status. Timeouts, uncertain failures and posts published on some channels only become **Needs reconciliation**. They do not trigger automatic retries or a switch to another provider. Workspace managers can record a verified delivery resolution, including provider evidence, through **Reconcile delivery**.
 
 Run Laravel's scheduler every minute:
 
@@ -90,4 +90,4 @@ All endpoints are under `/api/v1/marketing` and require a current workspace and 
 - `POST /generate`: rate-limited generation with `purpose`, `brief`, and `platform`.
 - `POST /campaigns/{campaign}/manage`: `operation` is `create`, `update`, `activate`, `pause`, `archive`, or `analytics`.
 
-Provider contracts were checked against the [Zernio campaign reference](https://docs.zernio.com/ad-campaigns/create-ad-campaign) and its [campaign update reference](https://docs.zernio.com/ad-campaigns/update-ad-campaign). Live provider calls require valid credentials and approved application permissions; automated tests use HTTP fakes.
+Provider contracts were checked against the [Zernio API v2 reference](https://docs.zernio.com/v2). Live provider calls require valid credentials and approved application permissions; automated tests use HTTP fakes.

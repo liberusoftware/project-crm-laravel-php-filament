@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Http;
 use Liberu\CRM\Advertising\Models\AdvertisingAccount;
 use Liberu\CRM\Advertising\Models\Campaign;
 use Liberu\CRM\Advertising\Services\AdvertisingManager;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 beforeEach(function () {
     $this->user = User::factory()->withPersonalTeam()->create();
@@ -62,12 +63,12 @@ it('creates paused Zernio campaigns using the networks supported budget contract
     $this->account->update(['platform' => $platform]);
     $this->campaign->update(['external_id' => null, 'objective' => $goal]);
     Http::fake([
-        '*/accounts*' => Http::response(['accounts' => [['_id' => 'own-connection']]]),
-        '*/ads/campaigns' => Http::response(['campaignId' => 'created-campaign'], 201),
+        '*/accounts*' => Http::response(['data' => [['id' => 'own-connection']]]),
+        '*/ad-accounts/act_123/campaigns?*' => Http::response(['campaignId' => 'zernio-id', 'platformCampaignId' => 'created-campaign'], 201),
     ]);
     app(AdvertisingManager::class)->execute($this->user, $this->team, $this->campaign, 'create');
     expect($this->campaign->fresh()->external_id)->toBe('created-campaign')->and($this->campaign->fresh()->status)->toBe('paused');
-    Http::assertSent(fn ($request) => $request->method() === 'POST' && $request['goal'] === $expectedGoal && $request['status'] === 'PAUSED'
+    Http::assertSent(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), 'connectionId=own-connection') && $request['goal'] === $expectedGoal && $request['status'] === 'PAUSED'
         && $request->hasHeader('Idempotency-Key', 'crm-campaign-'.$this->team->id.'-'.$this->campaign->id)
         && ($platform === 'LinkedIn Business' ? ! isset($request['budgetAmount']) : (float) $request['budgetAmount'] === 25.0));
 })->with([['Facebook Advertising', 'awareness', 'awareness'], ['LinkedIn Business', 'conversion', 'conversions'], ['Google AdWords', 'consideration', 'traffic']]);
@@ -75,11 +76,84 @@ it('creates paused Zernio campaigns using the networks supported budget contract
 it('changes Zernio campaign status and archives only after remote ownership verification', function (string $operation, string $status) {
     config(['services.zernio.mode' => 'zernio']);
     Http::fake([
-        '*/accounts*' => Http::response(['accounts' => [['_id' => 'own-connection']]]),
-        '*/ads/campaigns?*' => Http::response(['campaigns' => [['platformCampaignId' => 'remote-campaign']]]),
-        '*/ads/campaigns/*' => Http::response(['success' => true]),
+        '*/accounts*' => Http::response(['data' => [['id' => 'own-connection']]]),
+        '*/ad-accounts/act_123/campaigns?*' => Http::response(['data' => [['platformCampaignId' => 'remote-campaign']]]),
+        '*/campaigns/remote-campaign' => Http::response(status: $operation === 'archive' ? 204 : 200),
     ]);
     app(AdvertisingManager::class)->execute($this->user, $this->team, $this->campaign, $operation);
     expect($this->campaign->fresh()->status)->toBe($status);
-    Http::assertSent(fn ($request) => in_array($request->method(), ['PUT', 'DELETE'], true) && $request['accountId'] === 'own-connection');
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/campaigns/remote-campaign')
+        && ($operation === 'archive' ? $request->method() === 'DELETE' : $request->method() === 'PATCH' && $request->data() === ['status' => $status]));
 })->with([['activate', 'active'], ['pause', 'paused'], ['archive', 'archived']]);
+
+it('refuses a Zernio campaign that the workspace connection does not hold', function () {
+    config(['services.zernio.mode' => 'zernio']);
+    Http::fake([
+        '*/accounts*' => Http::response(['data' => [['id' => 'own-connection']]]),
+        '*/ad-accounts/act_123/campaigns?*' => Http::response(['data' => []]),
+    ]);
+    expect(fn () => app(AdvertisingManager::class)->execute($this->user, $this->team, $this->campaign, 'pause'))->toThrow(HttpException::class);
+    Http::assertSentCount(2);
+});
+
+it('reads delivery metrics of a Zernio campaign', function () {
+    config(['services.zernio.mode' => 'zernio']);
+    Http::fake([
+        '*/accounts*' => Http::response(['data' => [['id' => 'own-connection']]]),
+        '*/ad-accounts/act_123/campaigns?*' => Http::response(['data' => [['platformCampaignId' => 'remote-campaign']]]),
+        '*/metrics/campaigns?*' => Http::response(['data' => [['campaignId' => 'remote-campaign', 'metrics' => ['spend' => 12]]]]),
+    ]);
+    $result = app(AdvertisingManager::class)->execute($this->user, $this->team, $this->campaign, 'analytics');
+    expect(data_get($result, 'data.0.metrics.spend'))->toBe(12);
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/metrics/campaigns') && str_contains($request->url(), 'campaignId=remote-campaign') && str_contains($request->url(), 'metrics=impressions'));
+});
+
+it('creates a campaign through the workspace connection that reaches the ad account', function () {
+    config(['services.zernio.mode' => 'zernio']);
+    $this->account->update(['platform' => 'LinkedIn Business']);
+    $this->campaign->update(['external_id' => null]);
+    Http::fake([
+        '*/accounts*' => Http::response(['data' => [['id' => 'own-connection', 'platform' => 'linkedin'], ['id' => 'expired-ads', 'platform' => 'linkedinads', 'needsReconnection' => true], ['id' => 'own-ads', 'platform' => 'linkedinads', 'needsReconnection' => false]]]),
+        '*/ad-accounts/act_123/campaigns?*' => Http::sequence()
+            ->push(['error' => ['code' => 'invalid_field_value', 'message' => 'Not an active connection', 'accepted' => ['foreign-ads', 'expired-ads', 'own-ads']]], 422)
+            ->push(['campaignId' => null, 'platformCampaignId' => 'created-campaign'], 201),
+    ]);
+    $result = app(AdvertisingManager::class)->execute($this->user, $this->team, $this->campaign->fresh(), 'create');
+    expect($result['campaignId'])->toBe('created-campaign')->and($this->campaign->fresh()->external_id)->toBe('created-campaign');
+    Http::assertSent(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), 'connectionId=own-ads'));
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'foreign-ads'));
+});
+
+it('never creates a campaign through a connection of another workspace', function () {
+    config(['services.zernio.mode' => 'zernio']);
+    $this->campaign->update(['external_id' => null]);
+    Http::fake([
+        '*/accounts*' => Http::response(['data' => [['id' => 'own-connection', 'platform' => 'metaads', 'isActive' => true]]]),
+        '*/ad-accounts/act_123/campaigns?*' => Http::response(['error' => ['message' => 'Not an active connection', 'accepted' => ['foreign-ads']]], 422),
+    ]);
+    expect(fn () => app(AdvertisingManager::class)->execute($this->user, $this->team, $this->campaign->fresh(), 'create'))
+        ->toThrow(RuntimeException::class, 'Not an active connection');
+    expect(data_get($this->campaign->fresh()->metadata, 'creation_pending'))->toBeFalse();
+    Http::assertSentCount(2);
+});
+
+it('reads the ad accounts of the Facebook page when the workspace has no Meta Ads connection', function (string $saved) {
+    config(['services.zernio.mode' => 'zernio']);
+    $this->account->update(['metadata' => ['zernio_account_id' => $saved]]);
+    $this->campaign->update(['external_id' => null]);
+    Http::fake([
+        '*/accounts/page/ad-accounts' => Http::response(['data' => []]),
+        '*/accounts?*' => Http::response(['data' => [
+            ['id' => 'profile', 'platform' => 'instagram', 'isActive' => true],
+            ['id' => 'old-page', 'platform' => 'facebook', 'isActive' => false], ['id' => 'page', 'platform' => 'facebook', 'isActive' => true],
+            ['id' => 'old-ads', 'platform' => 'metaads', 'isActive' => false], ['id' => 'managed', 'platform' => 'metaads', 'isActive' => true, 'managedByZernio' => true],
+        ]]),
+        '*/ad-accounts/act_123/campaigns?*' => Http::response(['platformCampaignId' => 'created-campaign'], 201),
+    ]);
+    app(AdvertisingManager::class)->execute($this->user, $this->team, $this->campaign->fresh(), 'create');
+    Http::assertSentInOrder([
+        fn ($request) => str_contains($request->url(), '/accounts?'),
+        fn ($request) => str_ends_with($request->url(), '/accounts/page/ad-accounts'),
+        fn ($request) => $request->method() === 'POST' && str_contains($request->url(), 'connectionId=page'),
+    ]);
+})->with(['page', 'profile']);

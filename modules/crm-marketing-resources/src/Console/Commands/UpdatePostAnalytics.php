@@ -11,6 +11,8 @@ use Illuminate\Console\Command;
 
 class UpdatePostAnalytics extends Command
 {
+    private const ZERNIO_METRICS = ['likes', 'shares', 'comments', 'clicks', 'reach', 'impressions'];
+
     protected $signature = 'social-media:update-analytics';
 
     protected $description = 'Update analytics for published social media posts';
@@ -120,6 +122,7 @@ class UpdatePostAnalytics extends Command
 
         $response = app(ZernioTenantService::class)->analytics($team, array_filter([
             'postId' => (string) data_get($post->platform_post_ids, 'zernio'),
+            'metrics' => implode(',', self::ZERNIO_METRICS),
         ]));
 
         return $this->normalizeZernioAnalytics($response);
@@ -128,17 +131,13 @@ class UpdatePostAnalytics extends Command
     /** @param array<string, mixed> $response @return array<string, int> */
     private function normalizeZernioAnalytics(array $response): array
     {
-        $analytics = data_get($response, 'analytics', []);
-
-        if (! is_array($analytics)) {
+        $synced = collect($response['data'] ?? [])->where('syncStatus', 'synced');
+        if ($synced->isEmpty()) {
             return [];
         }
 
-        return array_map(
-            static fn (mixed $value): int => is_numeric($value) ? (int) $value : 0,
-            array_intersect_key($analytics, array_flip([
-                'likes', 'shares', 'comments', 'clicks', 'reach', 'impressions',
-            ]))
-        );
+        return collect(self::ZERNIO_METRICS)
+            ->mapWithKeys(static fn (string $metric): array => [$metric => (int) $synced->sum('metrics.'.$metric)])
+            ->all();
     }
 }
